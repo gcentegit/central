@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.1 — 5/12/2026
+
+- **Proyectos**: botón «Auditar» por fila en el listado (re-audita las dependencias al momento con osv-scanner) y píldora «Sin auditar» para los proyectos que nunca se han auditado, antes que el «Al día» engañoso. La auditoría a demanda ya no exige estar en producción: basta carpeta principal; la diaria sigue siendo solo producción.
+- **Fichas**: la tarjeta de Seguridad se muestra también en los proyectos auditados a demanda (antes solo en producción), y la franja de versiones indica de cuándo son los datos («Versiones y ramas leídas del escaneo de carpetas de hace X»); «va por delante del código» pasa a «publica una versión más nueva que la rama de integración (¿sin actualizar?)».
+
 ## 0.7.0 — 5/12/2026
 
 - **Retirados los módulos de agenda y correo**: se eliminan las páginas /agenda y /correo, la integración OAuth de Google (Gmail y Calendar), el endpoint /api/v1/agenda, las herramientas MCP search_messages y list_events y los modelos MailAccount, SavedMessage y CalendarEventLink (con los valores GOOGLE y GOOGLE_APP de IntegrationConnection). Los calendarios y el correo se gestionan fuera; la integración de Google que queda es la de Search Console y Analytics por proyecto. Copia de la BD de producción previa al cambio en backups/.
