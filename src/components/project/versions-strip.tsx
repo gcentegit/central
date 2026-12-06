@@ -1,12 +1,14 @@
 import { cn } from '@/components/ui'
 import { compareVersions } from '@/lib/version'
 import { ago } from '@/lib/format'
+import { Info } from 'lucide-react'
 
 type Props = {
   local: { version: string | null; branch: string | null }
   code: { version: string | null; branch: string | null }
   staging: string | null
   production: string | null
+  versionFile?: string | null
   scannedAt?: Date | null
 }
 
@@ -14,7 +16,7 @@ type Props = {
  * Las versiones del proyecto una al lado de otra: la carpeta local, la rama de integración (develop o main), pruebas y
  * producción. Lo que va por detrás de la rama de integración se marca, para ver de un vistazo qué falta por actualizar.
  */
-export function VersionsStrip({ local, code, staging, production, scannedAt }: Props) {
+export function VersionsStrip({ local, code, staging, production, versionFile, scannedAt }: Props) {
   const behind = (v: string | null) => (v && code.version ? (compareVersions(v, code.version) ?? 0) < 0 : false)
   const ahead = (v: string | null) => (v && code.version ? (compareVersions(v, code.version) ?? 0) > 0 : false)
   const tiles = [
@@ -36,6 +38,16 @@ export function VersionsStrip({ local, code, staging, production, scannedAt }: P
       ))}
     </div>
     <p className="mt-2 text-sm text-muted">Versiones y ramas leídas del escaneo de carpetas{scannedAt ? <> de <span className="font-medium">hace {ago(scannedAt)}</span> — si algo no cuadra, espera al próximo escaneo o usa «Escanear ahora» en Ajustes</> : ': todavía sin escanear'}.</p>
+    <div className="mt-3 rounded-xl border border-line bg-panel p-3 text-sm text-muted">
+      <div className="flex items-center gap-1.5 font-medium">
+        <Info className="size-4 shrink-0" aria-hidden /> De dónde se lee cada versión
+      </div>
+      <ol className="mt-2 space-y-1">
+        <li><span className="font-medium">1. Rama</span> — Local: {local.branch ?? 'la de la carpeta'} · Código: {code.branch ?? 'la de integración'}</li>
+        <li><span className="font-medium">2. Fichero</span> — {versionFile ?? <span className="italic">ningún fichero de versión detectado</span>}</li>
+        <li><span className="font-medium">3. Pruebas y Producción</span> — del servicio en vivo (web o contenedor), no de un fichero</li>
+</ol>
+    </div>
     </>
   )
 }

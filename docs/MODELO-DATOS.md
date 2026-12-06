@@ -5,7 +5,7 @@ Fuente de verdad: `prisma/schema.prisma`.
 | Modelo | Fase | Para qué |
 |---|---|---|
 | `Client` | 1 | Cliente: nombre único, empresa, NIF, contacto. Agrupa proyectos, webs, presupuestos, notas y mensajes |
-| `Project` | 1 | Proyecto de código. `kind` (cliente, propio, formación, experimento), `status` (activo, mantenimiento, parado, archivo), `phase` libre, versión, framework, stack, datos git |
+| `Project` | 1 | Proyecto de código. `kind` (cliente, propio, formación, experimento), `status` (activo, mantenimiento, parado, archivo), `phase` libre, versión y `versionFile` (el fichero del que se lee: `package.json`, `VERSION`…), framework, stack, datos git |
 | `Project` (despliegue) | 1 | `deployStatus` (sin indicar, sin desplegar, en pruebas, en producción, retirado), `hosting`, `deployedVersion`, `reviewedAt` (null = nuevo sin revisar) |
 | `ProjectService` | 1 | Dominios y servicios del proyecto por entorno (web, api, admin, n8n…), con URL, hosting y notas. Si tiene URL y `monitor`, crea/enlaza su `Website` para el uptime. `versionPath` (opcional) se lee en cada comprobación y guarda `liveVersion`; si es de producción, rellena `Project.deployedVersion` |
 | `Project` (qué es) | 1.5 | `type` (web, aplicación, e-commerce, API, addon, plugin/tema, app móvil, escritorio/utilidad para Mac y Windows, extensión, librería, servidor MCP, CLI, skill de agente, agente/subagente, plugin o kit de agente, plantilla/repositorio para clonar, documentación, automatización, contenido), `platform` (WordPress, WooCommerce, PrestaShop, Shopify, n8n, Chrome, Elementor, GitHub, Claude Code, Codex, npm, PyPI, VS Code/Cursor, otra) y `parentId` (sistema propio). Los confirma el usuario; el escáner solo escribe `suggestedType`, `suggestedPlatform` y `suggestedDomains` |
