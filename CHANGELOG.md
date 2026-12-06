@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.3 — 6/12/2026
+
+- **Versiones, arreglado el que pisaba datos buenos**:
+  - `produccion:subir` ya no sincroniza campos que poseen el escaneo diario y la lectura de producción en el servidor (versiones, estado de git, versiones en vivo de servicios y comprobaciones de webs): la BD del Mac puede estar vieja y pisaba los datos de producción (p. ej. la versión en producción de Central se quedaba en 0.6.10).
+  - El uptime ahora también lee la versión de los servicios con URL monitorizada que no tienen web vinculada (antes solo se hacían a través de una web: el propio Central, desplegado en Dokploy, nunca actualizaba su versión en producción).
+
 ## 0.7.2 — 6/12/2026
 
 - **Novedades**: nueva página `/ajustes/novedades` (botón «Novedades» en Ajustes) que muestra el CHANGELOG de la versión desplegada: cada versión con su fecha y sus cambios, y la versión actual marcada. Lee el CHANGELOG.md de la propia instalación, así que en producción refleja lo que hay realmente desplegado.

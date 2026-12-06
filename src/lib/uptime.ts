@@ -29,5 +29,12 @@ export async function runUptime() {
   )
   // conserva 30 días de historial
   await prisma.uptimeCheck.deleteMany({ where: { checkedAt: { lt: new Date(Date.now() - 30 * 864e5) } } })
+  // servicios con URL monitorizada pero sin web vinculada (p. ej. el propio Central en Dokploy):
+  // nadie leía su versión y deployedVersion se quedaba obsoleta. Solo se lee la versión, sin historial.
+  const orphans = await prisma.projectService.findMany({
+    where: { monitor: true, url: { not: null }, websiteId: null },
+    select: { id: true },
+  })
+  await Promise.all(orphans.map((s) => refreshServiceVersion(s.id).catch(() => null)))
   return results
 }
