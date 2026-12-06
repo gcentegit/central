@@ -10,6 +10,8 @@ import { WorkerCard } from '@/components/settings/worker-card'
 import { isRemote } from '@/lib/worker'
 import { RatesCard } from '@/components/settings/rates-card'
 import { ApiKeysCard } from '@/components/settings/api-keys-card'
+import { ButtonLink } from '@/components/ui'
+import { Newspaper } from 'lucide-react'
 import fs from 'node:fs'
 import { FolderSearch, RefreshCw } from 'lucide-react'
 import { ActionForm, Card, Combobox, ConfirmAction, Empty, Field, Input, Notice, PageTitle, Pill, Select, SubmitButton, Table, toOptions } from '@/components/ui'
@@ -33,7 +35,7 @@ export default async function SettingsPage() {
   const projectOptions = projects.map((p) => ({ value: p.id, label: p.name, hint: p.client?.name }))
   return (
     <>
-      <PageTitle title="Ajustes" sub="Conexiones con otros servicios y canales de vídeo." />
+      <PageTitle title="Ajustes" sub="Conexiones con otros servicios y canales de vídeo." action={<ButtonLink href="/ajustes/novedades" variant="secondary"><Newspaper className="size-5" aria-hidden />Novedades</ButtonLink>} />
       {!keyOk && (
         <Notice tone="bad" title="Falta la clave de cifrado" className="mb-6">
           Define <code className="font-mono">CENTRAL_ENCRYPTION_KEY</code> en <code className="font-mono">.env</code> (genera una con <code className="font-mono">openssl rand -base64 32</code>). Sin ella no se pueden guardar contraseñas ni claves.
