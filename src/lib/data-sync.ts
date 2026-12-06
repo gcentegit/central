@@ -19,9 +19,29 @@ type Spec = {
   refs?: Record<string, string>
   /** solo estos campos (además del id) */
   only?: string[]
+  /** estos campos NO se sincronizan: los recalcula producción (escaneo, uptime, colecta de servidores) */
+  skip?: string[]
   /** campos Json que admiten null */
   json?: string[]
 }
+
+/**
+ * Campos del proyecto que poseen el escaneo diario del Mac (worker) y la lectura de producción:
+ * versiones, estado de git y marcas del escáner. La BD del Mac puede estar vieja (el escaneo diario
+ * corre contra producción), y empujar estos campos aquí pisaba los datos buenos de producción
+ * (p. ej. deployedVersion se quedaba en la versión de hace un mes).
+ */
+const SCAN_OWNED_PROJECT_FIELDS = [
+  'version', 'localVersion', 'deployedVersion', 'branchVersions', 'framework', 'stack', 'defaultBranch',
+  'lastCommitAt', 'lastCommitMsg', 'commitCount', 'uncommitted', 'untracked', 'hasClaudeMd', 'lastActivityAt',
+  'suggestedType', 'suggestedPlatform', 'suggestedDomains', 'repoUrl',
+  'branchStatus', 'localOnlyBranches', 'remoteOnlyBranches', 'stashCount', 'aheadTotal', 'behindTotal',
+  'behindAuthors', 'rewrittenCommits', 'lastFetchAt', 'fetchError',
+  'envFiles', 'localCompose', 'composeProject', 'localUrl', 'scannedAt', 'goneAt',
+]
+/** Estado de comprobación que poseen el uptime y la colecta de servidores en producción. */
+const RUNTIME_WEBSITE_FIELDS = ['lastStatus', 'lastCode', 'lastMs', 'lastCheckedAt', 'kumaMonitorId', 'kumaStatus', 'kumaMs', 'sslDaysLeft', 'kumaCheckedAt']
+const RUNTIME_SERVICE_FIELDS = ['liveVersion', 'liveVersionAt', 'versionPath']
 
 // Del servidor solo la configuración: el estado lo lee producción.
 const SERVER_FIELDS = ['name', 'host', 'sshPort', 'collectUser', 'adminUser', 'keyPath', 'hostKey', 'provider', 'panel', 'panelUrl', 'knownIps', 'allowMail', 'intervalSec', 'incidentSec', 'notes']
@@ -29,13 +49,13 @@ const SERVER_FIELDS = ['name', 'host', 'sshPort', 'collectUser', 'adminUser', 'k
 // En orden: cada tabla solo apunta a las anteriores (salvo Project.parentId, que va en una segunda pasada).
 export const SPECS: Spec[] = [
   { model: 'client', keys: [['name']] },
-  { model: 'project', keys: [['slug']], refs: { clientId: 'client' }, json: ['branchVersions', 'branchStatus', 'envFiles', 'localCompose'] },
+  { model: 'project', keys: [['slug']], refs: { clientId: 'client' }, json: ['branchVersions', 'branchStatus', 'envFiles', 'localCompose'], skip: SCAN_OWNED_PROJECT_FIELDS },
   { model: 'projectLocation', keys: [['path']], refs: { projectId: 'project' } },
   { model: 'repoRemote', keys: [['projectId', 'name']], refs: { projectId: 'project' } },
-  { model: 'website', keys: [['url']], refs: { clientId: 'client', projectId: 'project' } },
+  { model: 'website', keys: [['url']], refs: { clientId: 'client', projectId: 'project' }, skip: RUNTIME_WEBSITE_FIELDS },
   { model: 'installation', keys: [['projectId', 'websiteId']], refs: { projectId: 'project', websiteId: 'website' } },
   { model: 'server', keys: [['name']], only: SERVER_FIELDS },
-  { model: 'projectService', refs: { projectId: 'project', websiteId: 'website', serverId: 'server' } },
+  { model: 'projectService', refs: { projectId: 'project', websiteId: 'website', serverId: 'server' }, skip: RUNTIME_SERVICE_FIELDS },
   { model: 'serverContainer', keys: [['serverId', 'name']], refs: { serverId: 'server', projectServiceId: 'projectService' } },
   { model: 'projectSecret', keys: [['projectId', 'environment', 'key']], refs: { projectId: 'project' } },
   { model: 'envBackup', refs: { projectId: 'project' } },
@@ -82,6 +102,7 @@ export async function importData(raw: unknown): Promise<{ results: ImportResult;
         if (typeof row.parentId === 'string') parents.push({ id: row.id as string, parentId: row.parentId })
         delete row.parentId
       }
+      for (const f of s.skip ?? []) delete row[f]
       try {
         let found = await table(s.model).findFirst({ where: { id: row.id }, select: { id: true } })
         for (const key of s.keys ?? []) {
