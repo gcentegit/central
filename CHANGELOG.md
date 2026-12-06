@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.5 — 6/12/2026
+
+- **Versiones: la fuente de pruebas y producción, explícita**:
+  - El tile de Producción (y Pruebas) dice de dónde sale su versión: `leída de /api/version` (la app la publica), `del contenedor` (label de la imagen) o `escrita a mano`.
+  - El índice «De dónde se lee cada versión» separa Pruebas y Producción y muestra la fuente real de cada una (URL + ruta, o la imagen del contenedor).
+- **Escáner**: los proyectos sin `package.json` con versión (VERSION, `pyproject.toml`, `Cargo.toml`, CHANGELOG) ahora también guardan `versionFile` con el fichero del que la sacan.
+
 ## 0.7.4 — 6/12/2026
 
 - **Versiones: de dónde se lee cada una**:

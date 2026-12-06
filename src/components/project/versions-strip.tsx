@@ -3,13 +3,36 @@ import { compareVersions } from '@/lib/version'
 import { ago } from '@/lib/format'
 import { Info } from 'lucide-react'
 
+type ServiceSource = {
+  version: string | null
+  url?: string | null
+  versionPath?: string | null
+  containerImage?: string | null
+}
+
 type Props = {
   local: { version: string | null; branch: string | null }
   code: { version: string | null; branch: string | null }
-  staging: string | null
-  production: string | null
+  staging: ServiceSource
+  production: ServiceSource
   versionFile?: string | null
   scannedAt?: Date | null
+}
+
+/** Fuente larga para el banner: la API de la app, la label del contenedor, o escrita a mano. */
+function sourceText(s: ServiceSource): string {
+  if (!s.version) return 'sin versión'
+  if (s.url && s.versionPath) return `leída de ${s.url}${s.versionPath} (la app la publica)`
+  if (s.containerImage) return `leída de la label de la imagen del contenedor ${s.containerImage}`
+  return 'escrita a mano (la app no la publica)'
+}
+
+/** Texto corto para el sub del tile: de dónde se lee. */
+function sourceShort(s: ServiceSource): string {
+  if (!s.version) return 'sin leer'
+  if (s.url && s.versionPath) return `leída de ${s.versionPath}`
+  if (s.containerImage) return 'del contenedor'
+  return 'escrita a mano'
 }
 
 /**
@@ -22,8 +45,8 @@ export function VersionsStrip({ local, code, staging, production, versionFile, s
   const tiles = [
     { label: 'Local', version: local.version, sub: local.branch ? `carpeta en ${local.branch}` : 'carpeta del Mac', note: behind(local.version) ? `por detrás de ${code.branch ?? 'la rama de integración'}` : null },
     { label: code.branch ?? 'Código', version: code.version, sub: 'rama de integración', note: null },
-    ...(staging ? [{ label: 'Pruebas', version: staging, sub: 'servicio de pruebas', note: behind(staging) ? 'pendiente de desplegar' : null }] : []),
-    { label: 'Producción', version: production, sub: production ? 'leída de la web o del contenedor' : 'sin leer: publícala en /api/version o pon su ruta en Entornos', note: behind(production) ? 'pendiente de desplegar' : ahead(production) ? 'publica una versión más nueva que la rama de integración (¿sin actualizar?)' : null },
+    ...(staging.version ? [{ label: 'Pruebas', version: staging.version, sub: sourceShort(staging), note: behind(staging.version) ? 'pendiente de desplegar' : null }] : []),
+    { label: 'Producción', version: production.version, sub: production.version ? sourceShort(production) : 'sin leer: publícala en /api/version o pon su ruta en Entornos', note: behind(production.version) ? 'pendiente de desplegar' : ahead(production.version) ? 'más nueva que la rama de integración (¿sin actualizar?)' : null },
   ]
   return (
     <>
@@ -43,9 +66,10 @@ export function VersionsStrip({ local, code, staging, production, versionFile, s
         <Info className="size-4 shrink-0" aria-hidden /> De dónde se lee cada versión
       </div>
       <ol className="mt-2 space-y-1">
-        <li><span className="font-medium">1. Rama</span> — Local: {local.branch ?? 'la de la carpeta'} · Código: {code.branch ?? 'la de integración'}</li>
-        <li><span className="font-medium">2. Fichero</span> — {versionFile ?? <span className="italic">ningún fichero de versión detectado</span>}</li>
-        <li><span className="font-medium">3. Pruebas y Producción</span> — del servicio en vivo (web o contenedor), no de un fichero</li>
+        <li><span className="font-medium">1. Rama</span> — Local: {local.branch ?? 'la carpeta'} · Código: {code.branch ?? 'la integración'} (versiones de git/escáner)</li>
+        <li><span className="font-medium">2. Fichero</span> — {versionFile ?? <span className="italic">ningún fichero de versión detectado</span>} (package.json, VERSION, pyproject.toml, CHANGELOG…)</li>
+        <li><span className="font-medium">3. Pruebas</span> — {staging.version ? sourceShort(staging) : <span className="italic">sin desplegar</span>}</li>
+        <li><span className="font-medium">4. Producción</span> — {production.version ? sourceText(production) : <span className="italic">sin versión</span>}</li>
 </ol>
     </div>
     </>
