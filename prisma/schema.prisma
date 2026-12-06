@@ -65,6 +65,7 @@ model Project {
   version         String?       // la de la rama de integración (develop, si no main); si no hay git, la de la carpeta
   localVersion    String?       // la de la rama que tiene sacada ahora la carpeta principal
   branchVersions  Json?         // { develop: '0.80.1', main: '0.55.0', … }
+  versionFile     String?       // el fichero del que sale la versión: package.json, apps/web/package.json, VERSION…
   framework       String?       // "Next.js 16.4.2"
   stack           String[]
   repoUrl         String?

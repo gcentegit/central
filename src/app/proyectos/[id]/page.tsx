@@ -144,6 +144,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
               code={{ version: p.version, branch: mainBranch?.[0] ?? null }}
               staging={p.services.find((x) => x.environment === 'staging' && x.liveVersion)?.liveVersion ?? null}
               production={p.deployedVersion}
+              versionFile={p.versionFile}
               scannedAt={p.scannedAt} />
 
             <div className="flex flex-wrap items-center justify-between gap-4">

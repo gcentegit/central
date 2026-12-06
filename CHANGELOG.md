@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.4 — 6/12/2026
+
+- **Versiones: de dónde se lee cada una**:
+  - Nueva columna `versionFile` en el proyecto: el fichero del que el escáner saca la versión (`package.json`, `apps/web/package.json` en monorepos, `VERSION`, `pyproject.toml`…). Antes se calculaba y se descartaba.
+  - La ficha del proyecto añade un índice «De dónde se lee cada versión»: la rama (local y de integración) y el fichero; pruebas y producción salen del servicio en vivo.
+
 ## 0.7.3 — 6/12/2026
 
 - **Versiones, arreglado el que pisaba datos buenos**:
