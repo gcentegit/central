@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.2 — 6/12/2026
+
+- **Novedades**: nueva página `/ajustes/novedades` (botón «Novedades» en Ajustes) que muestra el CHANGELOG de la versión desplegada: cada versión con su fecha y sus cambios, y la versión actual marcada. Lee el CHANGELOG.md de la propia instalación, así que en producción refleja lo que hay realmente desplegado.
+
 ## 0.7.1 — 5/12/2026
 
 - **Proyectos**: botón «Auditar» por fila en el listado (re-audita las dependencias al momento con osv-scanner) y píldora «Sin auditar» para los proyectos que nunca se han auditado, antes que el «Al día» engañoso. La auditoría a demanda ya no exige estar en producción: basta carpeta principal; la diaria sigue siendo solo producción.
