@@ -39,7 +39,8 @@ export const SPECS: Spec[] = [
   { model: 'serverContainer', keys: [['serverId', 'name']], refs: { serverId: 'server', projectServiceId: 'projectService' } },
   { model: 'projectSecret', keys: [['projectId', 'environment', 'key']], refs: { projectId: 'project' } },
   { model: 'envBackup', refs: { projectId: 'project' } },
-  { model: 'projectAdvisory', keys: [['projectId', 'advisoryId', 'package', 'installed']], refs: { projectId: 'project' } },
+  { model: 'projectAdvisory', keys: [['projectId', 'scope', 'advisoryId', 'package', 'installed']], refs: { projectId: 'project' } },
+  { model: 'projectAudit', keys: [['projectId', 'scope']], refs: { projectId: 'project' } },
   { model: 'note', refs: { clientId: 'client', projectId: 'project', websiteId: 'website' } },
   { model: 'scanRoot', keys: [['path']] },
 ]

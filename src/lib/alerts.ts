@@ -3,7 +3,8 @@
  * con los datos que ya guarda Central. Un único sitio para decidir qué es alerta: la campana y /alertas usan esto.
  */
 import { ALERT_WHERE } from './completeness'
-import { AUDIT_WHERE } from './audit-import'
+import { AUDIT_WHERE, auditScopes } from './audit-import'
+import { auditStale, SCOPE_LABEL } from './audit-scopes'
 import { prisma } from './prisma'
 import { visibleStatus } from './servers/collect'
 import type { Snapshot } from './servers/snapshot'
@@ -18,7 +19,6 @@ export const ALERT_KIND_LABEL: Record<AlertKind, string> = { web: 'Webs', ssl: '
 
 /** Mismo umbral de web lenta que la tarjeta «Webs» de Servidores. */
 export const SLOW_MS = 1500
-const AUDIT_STALE_MS = 3 * 86_400_000
 const host = (u: string) => u.replace(/^https?:\/\//, '').replace(/\/$/, '')
 
 async function webAlerts(): Promise<Alert[]> {
@@ -87,24 +87,30 @@ async function serverAlertsList(): Promise<Alert[]> {
 }
 
 async function dependencyAlerts(): Promise<Alert[]> {
-  const projects = await prisma.project.findMany({
-    where: AUDIT_WHERE,
-    select: { id: true, name: true, auditedAt: true, auditError: true, advisories: { where: ALERT_WHERE, select: { package: true, severity: true, firstSeenAt: true } } },
-  })
+  const [projects, scopes] = await Promise.all([
+    prisma.project.findMany({
+      where: AUDIT_WHERE,
+      select: { id: true, name: true, audits: true, advisories: { where: ALERT_WHERE, select: { scope: true, package: true, severity: true, firstSeenAt: true } } },
+    }),
+    auditScopes(),
+  ])
   const out: Alert[] = []
   for (const p of projects) {
-    const href = `/proyectos/${p.id}`
-    if (p.advisories.length) {
-      const critical = p.advisories.some((a) => a.severity === 'critical')
-      const pkgs = [...new Set(p.advisories.map((a) => a.package))]
-      out.push({
-        key: `deps-${p.id}`, kind: 'deps', level: critical ? 'critical' : 'warning', title: p.name,
-        detail: `${p.advisories.length} ${p.advisories.length === 1 ? 'vulnerabilidad' : 'vulnerabilidades'} por actualizar: ${pkgs.slice(0, 4).join(', ')}${pkgs.length > 4 ? ` y ${pkgs.length - 4} más` : ''}`,
-        href, at: p.advisories.reduce<Date | null>((min, a) => (!min || a.firstSeenAt < min ? a.firstSeenAt : min), null),
-      })
+    for (const scope of scopes.get(p.id) ?? []) {
+      const base = { kind: 'deps' as const, title: `${p.name} · ${SCOPE_LABEL[scope].toLowerCase()}`, href: `/proyectos/${p.id}` }
+      const found = p.advisories.filter((a) => a.scope === scope)
+      const audit = p.audits.find((a) => a.scope === scope)
+      if (found.length) {
+        const pkgs = [...new Set(found.map((a) => a.package))]
+        out.push({
+          ...base, key: `deps-${scope}-${p.id}`, level: found.some((a) => a.severity === 'critical') ? 'critical' : 'warning',
+          detail: `${found.length} ${found.length === 1 ? 'vulnerabilidad' : 'vulnerabilidades'} por actualizar: ${pkgs.slice(0, 4).join(', ')}${pkgs.length > 4 ? ` y ${pkgs.length - 4} más` : ''}`,
+          at: found.reduce<Date | null>((min, a) => (!min || a.firstSeenAt < min ? a.firstSeenAt : min), null),
+        })
+      }
+      if (audit?.error) out.push({ ...base, key: `audit-error-${scope}-${p.id}`, level: 'warning', detail: `La auditoría ha fallado: ${audit.error}`, at: audit.attemptedAt })
+      else if (auditStale(audit)) out.push({ ...base, key: `audit-stale-${scope}-${p.id}`, level: 'warning', detail: audit?.auditedAt ? 'Sin auditar las dependencias en 3 días' : 'Dependencias sin auditar todavía', at: audit?.auditedAt ?? null })
     }
-    if (p.auditError) out.push({ key: `audit-error-${p.id}`, kind: 'deps', level: 'warning', title: p.name, detail: `La auditoría ha fallado: ${p.auditError}`, href, at: p.auditedAt })
-    else if (!p.auditedAt || Date.now() - p.auditedAt.getTime() > AUDIT_STALE_MS) out.push({ key: `audit-stale-${p.id}`, kind: 'deps', level: 'warning', title: p.name, detail: p.auditedAt ? 'Sin auditar las dependencias en 3 días' : 'Dependencias sin auditar todavía', href, at: p.auditedAt })
   }
   return out
 }

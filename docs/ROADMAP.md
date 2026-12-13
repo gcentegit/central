@@ -54,6 +54,7 @@ La visión completa está en `VISION.md`. Aquí, el orden de construcción.
 ## Fase 3c — Vulnerabilidades y parches de seguridad (hecha, 2026-10-27)
 
 - [x] Auditoría diaria de dependencias de los proyectos en producción con osv-scanner, más soporte del framework (endoflife.date); `ProjectAdvisory`
+- [x] Producción (clon del repositorio, en el propio Central) y desarrollo (carpetas, en el trabajador) por separado; `ProjectAudit`
 - [x] Tarjeta «Seguridad» en la ficha (ignorar, auditar ahora) y aviso en Pendientes
 - [x] Monitores push en Uptime Kuma: dependencias por proyecto y parches de seguridad por servidor (ver `docs/SERVIDORES.md` §0)
 

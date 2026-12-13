@@ -8,8 +8,10 @@ COPY . .
 RUN bunx prisma generate && bun --bun next build
 
 FROM oven/bun:1.4
-# ssh para leer los servidores (infobar); git no hace falta: el escáner corre en el Mac
-RUN apt-get update && apt-get install -y --no-install-recommends openssh-client ca-certificates && rm -rf /var/lib/apt/lists/*
+# ssh para leer los servidores (infobar); git y osv-scanner para revisar las dependencias de lo que está en producción
+RUN apt-get update && apt-get install -y --no-install-recommends openssh-client ca-certificates git curl && rm -rf /var/lib/apt/lists/*
+COPY scripts/osv-scanner.sh /tmp/
+RUN bash /tmp/osv-scanner.sh /usr/local/bin && rm /tmp/osv-scanner.sh
 WORKDIR /app
 COPY --from=build /app ./
 ENV NODE_ENV=production CENTRAL_RUNTIME=production PORT=3000 HOSTNAME=0.0.0.0

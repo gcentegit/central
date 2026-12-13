@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.0 — 14/12/2026
+
+- Central se puede instalar en un LXC de Proxmox y usar desde el navegador de cualquier ordenador, sin depender de un Mac.
+- Servidores: infobar se instala desde la ficha del servidor. Antes de instalar comprueba que SSH lo dejará entrar, y tras un rechazo espera en vez de insistir, para no provocar bloqueos.
+- Trabajadores en Linux con systemd, varios a la vez y con las carpetas en modo lectura.
+- Vulnerabilidades: producción (la rama principal de cada repositorio, que revisa el propio Central) y desarrollo (las carpetas) salen por separado en la ficha, la campana, Pendientes y Uptime Kuma. En la API, las claves `deps-…`, `audit-error-…` y `audit-stale-…` llevan ahora el ámbito.
+
 ## 0.6.9 — 2/12/2026
 
 - Servidores: bajo la gráfica de rendimiento ahora salen **los servicios Docker que más consumen ahora mismo** (CPU % y memoria % por servicio, de la lectura de root) en lugar de los procesos del sistema, que era lo que se veía y no servía para saber qué contenedor comía recursos.

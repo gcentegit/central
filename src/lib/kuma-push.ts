@@ -1,15 +1,14 @@
 /**
- * Estado de seguridad hacia los monitores push de Uptime Kuma: dependencias de cada proyecto en producción y parches
+ * Estado de seguridad hacia los monitores push de Uptime Kuma: dependencias de cada proyecto (producción y desarrollo) y parches
  * de seguridad de cada servidor. Se envía con cada comprobación de webs (cada 10 minutos); Kuma avisa al pasar a rojo.
  */
 import { compareVersions } from './audit'
-import { AUDIT_WHERE } from './audit-import'
+import { AUDIT_WHERE, auditScopes } from './audit-import'
+import { auditStale, SCOPE_LABEL, type Scope } from './audit-scopes'
 import { ALERT_WHERE } from './completeness'
 import { kumaConnection } from './kuma-connection'
 import { prisma } from './prisma'
 import type { Snapshot } from './servers/snapshot'
-
-const AUDIT_STALE_MS = 3 * 86_400_000
 
 async function push(base: string, token: string, up: boolean, msg: string) {
   const q = new URLSearchParams({ status: up ? 'up' : 'down', msg: msg.slice(0, 250) })
@@ -17,9 +16,9 @@ async function push(base: string, token: string, up: boolean, msg: string) {
   return r.ok
 }
 
-/** Resumen de lo que hay que actualizar en un proyecto; null si está al día. */
-export async function dependencyAlert(projectId: string) {
-  const rows = await prisma.projectAdvisory.findMany({ where: { projectId, ...ALERT_WHERE }, orderBy: [{ severity: 'asc' }, { package: 'asc' }] })
+/** Resumen de lo que hay que actualizar en un ámbito de un proyecto; null si está al día. */
+async function dependencyAlert(projectId: string, scope: Scope) {
+  const rows = await prisma.projectAdvisory.findMany({ where: { projectId, scope, ...ALERT_WHERE }, orderBy: [{ severity: 'asc' }, { package: 'asc' }] })
   if (!rows.length) return null
   // por paquete, la versión que corrige todos sus avisos
   const target = new Map<string, { installed: string; fixedIn: string }>()
@@ -39,13 +38,18 @@ export async function pushSecurity() {
     try { if (await push(conn.url, token, up, msg)) sent++; else failed++ } catch { failed++ }
   }
 
-  const projects = await prisma.project.findMany({ where: { ...AUDIT_WHERE, kumaPushToken: { not: null } }, select: { id: true, kumaPushToken: true, auditedAt: true, auditError: true } })
+  const projects = await prisma.project.findMany({ where: { ...AUDIT_WHERE, kumaPushToken: { not: null } }, select: { id: true, kumaPushToken: true, audits: true } })
+  const scopes = await auditScopes()
   for (const p of projects) {
-    const alert = await dependencyAlert(p.id)
-    // sin auditoría reciente no se sabe si está al día: mejor en rojo que en verde a ciegas
-    const stale = !p.auditedAt || Date.now() - p.auditedAt.getTime() > AUDIT_STALE_MS
-    const msg = alert ?? (stale ? `Sin auditoría de dependencias en 3 días${p.auditError ? `: ${p.auditError}` : ''}` : 'Dependencias sin vulnerabilidades a actualizar')
-    await send(p.kumaPushToken!, !alert && !stale, msg)
+    const bad: string[] = []
+    for (const scope of scopes.get(p.id) ?? []) {
+      const audit = p.audits.find((a) => a.scope === scope)
+      const alert = await dependencyAlert(p.id, scope)
+      // sin auditoría reciente no se sabe si está al día: mejor en rojo que en verde a ciegas
+      if (alert) bad.push(`${SCOPE_LABEL[scope]}: ${alert}`)
+      else if (auditStale(audit)) bad.push(`${SCOPE_LABEL[scope]}: sin auditoría de dependencias en 3 días${audit?.error ? ` (${audit.error})` : ''}`)
+    }
+    await send(p.kumaPushToken!, !bad.length, bad.join(' · ') || 'Dependencias sin vulnerabilidades a actualizar')
   }
 
   const servers = await prisma.server.findMany({ where: { kumaPushToken: { not: null } }, select: { kumaPushToken: true, snapshot: true } })

@@ -125,8 +125,7 @@ model Project {
   secrets         ProjectSecret[]
   envBackups      EnvBackup[]
   advisories      ProjectAdvisory[]
-  auditedAt       DateTime?     // última auditoría de dependencias (osv-scanner)
-  auditError      String?
+  audits          ProjectAudit[]
   kumaPushId      Int?          // monitor push de Uptime Kuma «Proyecto · dependencias»
   kumaPushToken   String?
   scannedAt       DateTime?
@@ -149,6 +148,7 @@ model ProjectAdvisory {
   id          String    @id @default(cuid())
   projectId   String
   project     Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  scope       String    // production (la rama publicada en el repositorio remoto) | development (la carpeta de trabajo)
   advisoryId  String    // GHSA-…, CVE-… o EOL:nextjs-14
   package     String
   ecosystem   String    // npm, Packagist, PyPI, Go… o framework
@@ -164,8 +164,22 @@ model ProjectAdvisory {
   resolvedAt  DateTime? // ya no aparece en la auditoría
   ignoredAt   DateTime? // descartado a mano: no avisa
 
-  @@unique([projectId, advisoryId, package, installed])
+  @@unique([projectId, scope, advisoryId, package, installed])
   @@index([projectId, resolvedAt])
+}
+
+// Última auditoría de dependencias de un proyecto en cada ámbito
+model ProjectAudit {
+  id          String    @id @default(cuid())
+  projectId   String
+  project     Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  scope       String    // production | development
+  auditedAt   DateTime? // última que terminó bien
+  attemptedAt DateTime? // último intento, bien o mal
+  error       String?   // por qué falló el último intento
+  source      String?   // qué se revisó: «titular/repo · rama · commit» o la carpeta
+
+  @@unique([projectId, scope])
 }
 
 model ProjectLocation {

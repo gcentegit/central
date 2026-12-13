@@ -1,25 +1,57 @@
 /**
  * Guarda el resultado de la auditoría de dependencias y decide qué avisa: lo que entra en Pendientes y pone en rojo
  * el monitor «dependencias» de Uptime Kuma (el criterio, ALERT_WHERE, vive en completeness.ts con el resto de avisos).
+ * Hay dos ámbitos con su propio resultado: producción (clon del repositorio, audit-production.ts) y desarrollo (la carpeta).
  */
 import type { Prisma } from '@/generated/prisma/client'
 import { compareVersions, type Finding } from './audit'
+import { auditDue, SCOPES, type Scope } from './audit-scopes'
 import { prisma } from './prisma'
 
-/** Proyectos que se auditan y tienen monitor en Uptime Kuma: los que están en producción. */
-export const AUDIT_WHERE = {
-  excluded: false, goneAt: null, status: { not: 'ARCHIVED' },
-  OR: [{ deployStatus: 'PRODUCTION' }, { environments: { has: 'production' } }, { services: { some: { environment: 'production' } } }],
+const LIVE = { excluded: false, goneAt: null, status: { not: 'ARCHIVED' } } satisfies Prisma.ProjectWhereInput
+
+/** Proyectos que están en producción. */
+export const PRODUCTION_WHERE = {
+  ...LIVE, OR: [{ deployStatus: 'PRODUCTION' }, { environments: { has: 'production' } }, { services: { some: { environment: 'production' } } }],
 } satisfies Prisma.ProjectWhereInput
 
-/** Carpeta principal de cada proyecto que se audita. */
-export async function auditTargets() {
+/** Proyectos con carpeta de trabajo en algún equipo. */
+const DEVELOPMENT_WHERE = { ...LIVE, locations: { some: { kind: 'MAIN', missing: false } } } satisfies Prisma.ProjectWhereInput
+
+const WHERE: Record<Scope, Prisma.ProjectWhereInput> = { production: PRODUCTION_WHERE, development: DEVELOPMENT_WHERE }
+
+/** Proyectos que se auditan en algún ámbito y tienen monitor en Uptime Kuma. */
+export const AUDIT_WHERE = { OR: [PRODUCTION_WHERE, DEVELOPMENT_WHERE] } satisfies Prisma.ProjectWhereInput
+
+/** En qué ámbitos se audita cada proyecto. */
+export async function auditScopes(ids?: string[]) {
+  const out = new Map<string, Scope[]>()
+  for (const scope of SCOPES) {
+    const rows = await prisma.project.findMany({ where: { AND: [WHERE[scope], ids ? { id: { in: ids } } : {}] }, select: { id: true } })
+    for (const { id } of rows) out.set(id, [...(out.get(id) ?? []), scope])
+  }
+  return out
+}
+
+/**
+ * Cierra los avisos de los ámbitos en los que un proyecto ya no está: si no, seguirían abiertos para siempre.
+ * Se dan por resueltos en vez de borrarlos para no perder los ignorados a mano si el proyecto vuelve.
+ */
+export async function forgetOutOfScope() {
+  for (const scope of SCOPES) {
+    await prisma.projectAdvisory.updateMany({ where: { scope, resolvedAt: null, project: { NOT: WHERE[scope] } }, data: { resolvedAt: new Date() } })
+    await prisma.projectAudit.deleteMany({ where: { scope, project: { NOT: WHERE[scope] } } })
+  }
+}
+
+/** Carpeta principal de los proyectos de desarrollo; con `due`, solo de los que toca auditar. */
+export async function developmentTargets(opts: { due?: boolean } = {}) {
   const projects = await prisma.project.findMany({
-    where: AUDIT_WHERE,
-    select: { id: true, name: true, locations: { where: { kind: 'MAIN', missing: false }, select: { path: true }, take: 1 } },
+    where: DEVELOPMENT_WHERE,
+    select: { id: true, name: true, audits: { where: { scope: 'development' } }, locations: { where: { kind: 'MAIN', missing: false }, select: { path: true }, take: 1 } },
     orderBy: { name: 'asc' },
   })
-  return projects.flatMap((p) => (p.locations[0] ? [{ projectId: p.id, name: p.name, path: p.locations[0].path }] : []))
+  return projects.filter((p) => !opts.due || auditDue(p.audits[0])).map((p) => ({ projectId: p.id, name: p.name, path: p.locations[0].path }))
 }
 
 // framework del escáner → producto de endoflife.date
@@ -59,42 +91,48 @@ export async function eolFinding(framework: string | null): Promise<Finding | nu
   }
 }
 
-/** Guarda una auditoría: altas y actualizaciones de lo visto, y da por resuelto lo que ya no aparece. */
-export async function importAudit(projectId: string, result: { findings: Finding[] } | { error: string }) {
+/** Apunta un intento de auditoría y, si se sabe, su resultado. */
+export async function saveAudit(projectId: string, scope: Scope, data: { auditedAt?: Date; error?: string | null; source?: string | null } = {}) {
+  const row = { ...data, attemptedAt: new Date() }
+  await prisma.projectAudit.upsert({ where: { projectId_scope: { projectId, scope } }, create: { projectId, scope, ...row }, update: row })
+}
+
+/**
+ * Guarda una auditoría: altas y actualizaciones de lo visto, y da por resuelto lo que ya no aparece en ese ámbito.
+ * `framework`: el de lo revisado; si no se da, el de la ficha, que sale de la carpeta de desarrollo.
+ */
+export async function importAudit(projectId: string, scope: Scope, result: { findings: Finding[]; framework?: string | null; source?: string } | { error: string }) {
   const now = new Date()
-  if ('error' in result) {
-    await prisma.project.update({ where: { id: projectId }, data: { auditError: result.error.slice(0, 500) } })
-    return
-  }
+  if ('error' in result) return saveAudit(projectId, scope, { error: result.error.slice(0, 500) })
   const p = await prisma.project.findUniqueOrThrow({ where: { id: projectId }, select: { framework: true } })
-  const eol = await eolFinding(p.framework)
+  const eol = await eolFinding(result.framework === undefined ? p.framework : result.framework)
   const findings = eol ? [...result.findings, eol] : result.findings
   const seen: string[] = []
   for (const f of findings) {
-    const key = { projectId, advisoryId: f.advisoryId, package: f.package, installed: f.installed }
+    const key = { projectId, scope, advisoryId: f.advisoryId, package: f.package, installed: f.installed }
     const data = { ecosystem: f.ecosystem, fixedIn: f.fixedIn, severity: f.severity, summary: f.summary, url: f.url, dev: f.dev, lockfile: f.lockfile, lastSeenAt: now, resolvedAt: null }
-    const row = await prisma.projectAdvisory.upsert({ where: { projectId_advisoryId_package_installed: key }, create: { ...key, ...data, firstSeenAt: now }, update: data })
+    const row = await prisma.projectAdvisory.upsert({ where: { projectId_scope_advisoryId_package_installed: key }, create: { ...key, ...data, firstSeenAt: now }, update: data })
     seen.push(row.id)
   }
-  await prisma.projectAdvisory.updateMany({ where: { projectId, resolvedAt: null, id: { notIn: seen } }, data: { resolvedAt: now } })
+  await prisma.projectAdvisory.updateMany({ where: { projectId, scope, resolvedAt: null, id: { notIn: seen } }, data: { resolvedAt: now } })
   // lo resuelto hace más de 90 días ya no aporta nada
   await prisma.projectAdvisory.deleteMany({ where: { projectId, resolvedAt: { lt: new Date(now.getTime() - 90 * 86_400_000) } } })
-  await prisma.project.update({ where: { id: projectId }, data: { auditedAt: now, auditError: null } })
+  await saveAudit(projectId, scope, { auditedAt: now, error: null, source: result.source ?? null })
 }
 
-/** Auditoría completa en este Mac (modo local): cada proyecto en producción desde su carpeta principal. */
+/** Auditoría de las carpetas de desarrollo desde este equipo (modo local, sin trabajador). */
 export async function runAudit(log: (msg: string) => void = () => {}, ids?: string[]) {
   const { auditDir } = await import('./audit')
   const { existsSync } = await import('node:fs')
-  const targets = (await auditTargets()).filter((t) => !ids || ids.includes(t.projectId))
+  const targets = (await developmentTargets()).filter((t) => !ids || ids.includes(t.projectId))
   for (const t of targets) {
     if (!existsSync(t.path)) { log(`${t.name}: la carpeta no está (¿disco desconectado?)`); continue }
     try {
       const findings = await auditDir(t.path)
-      await importAudit(t.projectId, { findings })
+      await importAudit(t.projectId, 'development', { findings, source: t.path })
       log(`${t.name}: ${findings.length} vulnerabilidades`)
     } catch (e) {
-      await importAudit(t.projectId, { error: (e as Error).message })
+      await importAudit(t.projectId, 'development', { error: (e as Error).message })
       log(`${t.name}: ${(e as Error).message}`)
     }
   }

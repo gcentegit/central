@@ -24,22 +24,29 @@ export async function restoreAdvisory(form: FormData) {
   revalidatePath('/pendientes')
 }
 
-/** Audita ahora las dependencias del proyecto; en producción se le pide al trabajador que tiene la carpeta. */
+/**
+ * Audita ahora las dependencias del proyecto en los ámbitos que tenga: producción desde aquí (clon del repositorio) y
+ * desarrollo en su carpeta; con Central en un servidor, eso último se le pide al trabajador que la tiene.
+ */
 export async function auditNow(form: FormData) {
   await requireSession()
   const { id } = IdOnly.parse(Object.fromEntries(form))
   const { enqueue, isRemote, workerFor } = await import('./worker')
-  const { auditTargets, runAudit } = await import('./audit-import')
-  if (isRemote()) {
-    const targets = (await auditTargets()).filter((t) => t.projectId === id).map(({ projectId, path }) => ({ projectId, path }))
-    if (!targets.length) return { error: 'El proyecto no está en producción o no tiene carpeta principal' }
-    const w = await workerFor('audit', targets[0].path)
-    if (!w) return { error: 'Ningún trabajador puede revisar las dependencias de esa carpeta (míralo en Ajustes › Trabajadores)' }
-    await enqueue('audit', { targets }, w.id)
-    return
+  const { auditScopes, developmentTargets, runAudit } = await import('./audit-import')
+  const scopes = (await auditScopes([id])).get(id) ?? []
+  if (!scopes.length) return { error: 'El proyecto no está en producción ni tiene carpeta de desarrollo' }
+  let error: string | undefined
+  if (scopes.includes('development')) {
+    if (isRemote()) {
+      const targets = (await developmentTargets()).filter((t) => t.projectId === id).map(({ projectId, path }) => ({ projectId, path }))
+      const w = targets.length ? await workerFor('audit', targets[0].path) : null
+      if (w) await enqueue('audit', { targets }, w.id)
+      else error = 'Ningún trabajador puede revisar la carpeta de desarrollo (míralo en Ajustes › Trabajadores)'
+    } else await runAudit(undefined, [id])
   }
-  if (!(await runAudit(undefined, [id]))) return { error: 'El proyecto no está en producción o no tiene carpeta principal' }
+  if (scopes.includes('production')) await (await import('./audit-production')).auditProduction({ ids: [id] })
   await (await import('./kuma-push')).pushSecurity().catch(() => null)
   revalidatePath(`/proyectos/${id}`)
   revalidatePath('/pendientes')
+  if (error) return { error }
 }

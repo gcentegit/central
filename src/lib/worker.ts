@@ -12,7 +12,7 @@ export const isRemote = () => process.env.CENTRAL_RUNTIME === 'production'
 const ONLINE_MS = 60_000
 const STALE_MS = 15 * 60_000
 const SCAN_EVERY_MS = 60 * 60_000
-const AUDIT_EVERY_MS = 24 * 60 * 60_000
+const AUDIT_CHECK_MS = 10 * 60_000
 const FORGET_MS = 30 * 24 * 60 * 60_000
 
 /** Las fechas viajan como texto en el JSON del trabajador: se vuelven a convertir en fechas al importar. */
@@ -85,11 +85,12 @@ export async function beatAndClaim({ name, ...info }: Beat, limit = 3) {
   const last = async (type: JobType) => (await prisma.workerJob.findFirst({ where: { type, worker: me.id }, orderBy: { createdAt: 'desc' }, select: { createdAt: true } }))?.createdAt.getTime() ?? 0
   // escaneo cada hora mientras esté conectado
   if (me.jobs.includes('scan') && now.getTime() - (await last('scan')) > SCAN_EVERY_MS) await enqueueScanFor(me, 'active')
-  // dependencias de los proyectos en producción que tiene en sus carpetas, una vez al día
-  if (me.jobs.includes('audit') && now.getTime() - (await last('audit')) > AUDIT_EVERY_MS) {
-    const { auditTargets } = await import('./audit-import')
-    const targets = (await auditTargets()).filter((t) => insideRoots(t.path, me.roots)).map(({ projectId, path }) => ({ projectId, path }))
-    await enqueue('audit', { targets }, me.id)
+  // dependencias de los proyectos de sus carpetas: cada uno una vez al día, y los nuevos en cuanto aparecen
+  if (me.jobs.includes('audit') && now.getTime() - (await last('audit')) > AUDIT_CHECK_MS) {
+    const { developmentTargets } = await import('./audit-import')
+    const targets = (await developmentTargets({ due: true })).filter((t) => insideRoots(t.path, me.roots)).map(({ projectId, path }) => ({ projectId, path }))
+    const busy = await prisma.workerJob.count({ where: { type: 'audit', worker: me.id, status: { in: ['pending', 'running'] } } })
+    if (targets.length && !busy) await enqueue('audit', { targets }, me.id)
   }
   const pending = await prisma.workerJob.findMany({
     where: { status: 'pending', type: { in: me.jobs }, OR: [{ worker: me.id }, { worker: null }] },
@@ -128,11 +129,20 @@ const handlers: Partial<Record<JobType, (payload: Prisma.JsonValue, done: Done) 
     // estado de los repositorios en GitHub/GitLab con el token de Ajustes (en producción no hay sesión de gh)
     await (await import('./repo-sync')).syncRepos({ activeOnly: true }).catch(() => {})
   },
-  audit: async (_payload, done) => {
-    if (done.error) return
-    const { results } = done.result as { results: ({ projectId: string; findings: import('./audit').Finding[] } | { projectId: string; error: string })[] }
-    const { importAudit } = await import('./audit-import')
-    for (const r of results) await importAudit(r.projectId, 'error' in r ? { error: r.error } : { findings: r.findings })
+  audit: async (payload, done) => {
+    const { targets } = payload as { targets: { projectId: string; path: string }[] }
+    const { results } = (done.error ? { results: [] } : done.result) as { results: ({ projectId: string; findings: import('./audit').Finding[] } | { projectId: string; error: string })[] }
+    const { importAudit, saveAudit } = await import('./audit-import')
+    const byId = new Map(results.map((r) => [r.projectId, r]))
+    const known = new Set((await prisma.project.findMany({ where: { id: { in: targets.map((t) => t.projectId) } }, select: { id: true } })).map((p) => p.id))
+    for (const t of targets) {
+      if (!known.has(t.projectId)) continue
+      const r = byId.get(t.projectId)
+      if (done.error) await importAudit(t.projectId, 'development', { error: done.error })
+      // sin resultado: la carpeta no está ahora (disco desconectado); se apunta el intento para no repetirlo sin parar
+      else if (!r) await saveAudit(t.projectId, 'development')
+      else await importAudit(t.projectId, 'development', 'error' in r ? { error: r.error } : { findings: r.findings, source: t.path })
+    }
     await (await import('./kuma-push')).pushSecurity().catch(() => null)
   },
   worktree: async (payload, done) => {

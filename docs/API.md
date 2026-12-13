@@ -97,10 +97,10 @@ Claves por área:
 | `server-red-{id}`, `server-grey-{id}` | Servidor en rojo o sin datos | crítico |
 | `server-checks-{id}` | Protección incompleta (con `fixes`) | aviso |
 | `patches-{id}`, `reboot-{id}` | Parches de seguridad / reinicio pendientes | aviso |
-| `deps-{id}` | Vulnerabilidades de dependencias: paquetes y si alguna es crítica | aviso, crítico si hay alguna |
-| `audit-error-{id}`, `audit-stale-{id}` | Auditoría fallada o sin hacer en 3 días | aviso |
+| `deps-{ámbito}-{id}` | Vulnerabilidades de dependencias en ese ámbito (`production` o `development`): paquetes y si alguna es crítica | aviso, crítico si hay alguna |
+| `audit-error-{ámbito}-{id}`, `audit-stale-{ámbito}-{id}` | Auditoría de ese ámbito fallada o sin hacer en 3 días | aviso |
 
-Flujo recomendado para una app que actúe sobre ellos (p. ej. AgoraOne): sondear `/api/v1/alertas` a intervalos, guardar las `key` ya avisadas y, cuando aparezca una nueva, generar la acción y avisar al usuario. En `server-checks-{id}`, ejecutar o proponer los comandos de `fixes`; en `deps-{id}`, los paquetes están en `detail` y la auditoría propia del proyecto (`npm audit`…) da el resto. Para el detalle completo del servidor, `GET /api/v1/servidores/{id}` devuelve `checks[]` (con `fix`) y `protection: { done, total, level }`.
+Flujo recomendado para una app que actúe sobre ellos (p. ej. AgoraOne): sondear `/api/v1/alertas` a intervalos, guardar las `key` ya avisadas y, cuando aparezca una nueva, generar la acción y avisar al usuario. En `server-checks-{id}`, ejecutar o proponer los comandos de `fixes`; en `deps-{ámbito}-{id}`, los paquetes están en `detail` y la auditoría propia del proyecto (`npm audit`…) da el resto. Para el detalle completo del servidor, `GET /api/v1/servidores/{id}` devuelve `checks[]` (con `fix`) y `protection: { done, total, level }`.
 
 `POST /api/v1/presupuestos` usa el mismo esquema que la herramienta `create_quote` del MCP
 (`createQuoteSchema` en `src/lib/api/quotes.ts`): `client` (id o nombre exacto), `title`, `items`

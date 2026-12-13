@@ -1,5 +1,6 @@
 /** Las vulnerabilidades abiertas de un proyecto como issue de GitHub en Markdown, listo para pegar. */
 import { compareVersions } from './audit'
+import { SCOPE_LABEL, type Scope } from './audit-scopes'
 
 type Row = { advisoryId: string; package: string; installed: string; fixedIn: string | null; severity: string; summary: string | null; url: string | null; dev: boolean; lockfile: string | null; ignoredAt: Date | null }
 
@@ -8,7 +9,7 @@ const PLURAL: Record<string, string> = { critical: 'críticas', high: 'altas', m
 const ORDER = ['critical', 'high', 'moderate', 'low', 'unknown']
 const cell = (s: string) => s.replace(/\|/g, '\\|').replace(/\s+/g, ' ').trim()
 
-export function auditIssueMarkdown(project: string, auditedAt: Date | null, advisories: Row[]) {
+export function auditIssueMarkdown(project: string, scope: Scope, auditedAt: Date | null, advisories: Row[]) {
   const open = advisories.filter((a) => !a.ignoredAt).sort((a, b) => ORDER.indexOf(a.severity) - ORDER.indexOf(b.severity) || a.package.localeCompare(b.package))
   // por paquete, la versión que corrige todos sus avisos
   const target = new Map<string, { installed: string; fixedIn: string | null; lockfile: string | null }>()
@@ -19,7 +20,7 @@ export function auditIssueMarkdown(project: string, auditedAt: Date | null, advi
   const count = (s: string) => open.filter((a) => a.severity === s).length
   const resumen = ORDER.filter(count).map((s) => `${count(s)} ${count(s) === 1 ? SEVERITY[s].toLowerCase() : PLURAL[s]}`).join(', ')
   return [
-    `# Seguridad: actualizar dependencias con vulnerabilidades (${project})`,
+    `# Seguridad: actualizar dependencias con vulnerabilidades en ${SCOPE_LABEL[scope].toLowerCase()} (${project})`,
     '',
     `La auditoría de dependencias${auditedAt ? ` del ${auditedAt.toISOString().slice(0, 10)}` : ''} encontró ${open.length} ${open.length === 1 ? 'vulnerabilidad abierta' : 'vulnerabilidades abiertas'}${resumen ? ` (${resumen})` : ''}.`,
     '',
@@ -37,7 +38,7 @@ export function auditIssueMarkdown(project: string, auditedAt: Date | null, advi
     '',
     '1. Actualizar cada paquete a la versión corregida (o superior) y regenerar el lockfile.',
     '2. Pasar typecheck, tests y build.',
-    '3. Desplegar y volver a auditar desde Central: el aviso desaparece solo.',
+    `3. ${scope === 'production' ? 'Llevarlo a la rama principal, desplegar y volver' : 'Volver'} a auditar desde Central: el aviso desaparece solo.`,
     '',
   ].join('\n')
 }

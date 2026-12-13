@@ -1,8 +1,10 @@
 /**
  * Tareas programadas de Central en producción (servicio «tareas» del compose): lo que en el Mac hacía launchd.
- * Cada minuto lee los servidores a los que les toca; cada 10 minutos comprueba las webs y sincroniza Uptime Kuma;
+ * Cada minuto lee los servidores a los que les toca; cada 10 minutos comprueba las webs, sincroniza Uptime Kuma y audita
+ * las dependencias de lo que está en producción (cada proyecto, una vez al día);
  * al arrancar y cada día copia las variables desplegadas de los contenedores enlazados (solo guarda lo que cambia).
  */
+import { auditProduction } from '../src/lib/audit-production'
 import { runServers } from '../src/lib/servers/collect'
 import { runUptime } from '../src/lib/uptime'
 import { syncKuma } from '../src/lib/kuma'
@@ -10,7 +12,7 @@ import { pullAllServerEnvs } from '../src/lib/secrets-store'
 
 const MIN = 60_000
 const log = (...a: unknown[]) => console.log(new Date().toISOString(), ...a)
-const busy = { servers: false, uptime: false, envs: false }
+const busy = { servers: false, uptime: false, envs: false, audit: false }
 
 async function servers() {
   if (busy.servers) return
@@ -37,10 +39,18 @@ async function envs() {
   try { await pullAllServerEnvs((line) => log('variables:', line)) } catch (e) { log('variables:', (e as Error).message) } finally { busy.envs = false }
 }
 
+async function audit() {
+  if (busy.audit) return
+  busy.audit = true
+  try { await auditProduction({ log: (line) => log('dependencias:', line) }) } catch (e) { log('dependencias:', (e as Error).message) } finally { busy.audit = false }
+}
+
 log('tareas de Central en marcha')
 // la primera lectura repone las huellas de los servidores, que también necesita la copia de variables
 void servers().then(envs)
 void uptime()
+void audit()
 setInterval(servers, MIN)
 setInterval(uptime, 10 * MIN)
+setInterval(audit, 10 * MIN)
 setInterval(envs, 24 * 60 * MIN)

@@ -15,10 +15,6 @@ DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 CONF=/etc/central/trabajador.env
 LIB=/usr/local/lib/central
 UNIDAD="/etc/systemd/system/$NOMBRE.service"
-# versión fijada y comprobada con su huella: no se instala otra cosa aunque cambie la publicación
-OSV=2.7.1
-OSV_SHA_amd64=fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8
-OSV_SHA_arm64=983d22fbad9724514e3fcc6acc83b5fa64c5ffa6b0d9f510028f22c1b223ff81
 
 falla() { echo "$*" >&2; exit 1; }
 valor() { [ ! -f "$CONF" ] || sed -n "s/^$1=//p" "$CONF" | head -n 1; }
@@ -49,18 +45,6 @@ configurar() {
   install -d -m 0755 /etc/central
   ( umask 077; printf 'CENTRAL_URL=%s\nCENTRAL_WORKER_TOKEN=%s\nCENTRAL_WORKER_ROOTS=%s\n' "$url" "$token" "$carpetas" >"$CONF" )
   chmod 600 "$CONF"
-}
-
-instalar_osv() {
-  local arq huella tmp
-  case "$(uname -m)" in x86_64) arq=amd64 ;; aarch64) arq=arm64 ;; *) falla "Arquitectura sin osv-scanner: $(uname -m)" ;; esac
-  huella="OSV_SHA_$arq"
-  if [ -f "$LIB/osv-scanner" ] && echo "${!huella}  $LIB/osv-scanner" | sha256sum -c --status; then return; fi
-  echo "-> osv-scanner $OSV"
-  tmp="$(mktemp)"
-  curl -fsSL -o "$tmp" "https://github.com/google/osv-scanner/releases/download/v$OSV/osv-scanner_linux_$arq" || { rm -f "$tmp"; falla "No se pudo descargar osv-scanner"; }
-  echo "${!huella}  $tmp" | sha256sum -c --status || { rm -f "$tmp"; falla "La descarga de osv-scanner no coincide con su huella: no se instala"; }
-  install -m 0755 "$tmp" "$LIB/osv-scanner"; rm -f "$tmp"
 }
 
 # Un solo ejecutable con bun dentro: el servicio no depende de este repositorio ni del bun de nadie
@@ -127,7 +111,7 @@ case "${1:-}" in
   instalar|configurar)
     if [ "$1" = configurar ] || [ ! -f "$CONF" ]; then configurar; fi
     install -d -m 0755 "$LIB"
-    instalar_osv
+    bash "$DIR/scripts/osv-scanner.sh" "$LIB" || falla "No se pudo instalar osv-scanner"
     compilar
     unidad
     systemctl daemon-reload

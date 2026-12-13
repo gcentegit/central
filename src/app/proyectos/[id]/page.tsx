@@ -11,7 +11,7 @@ import { InheritedServicesCard, PartsCard } from '@/components/project/system-ca
 import { InstallationsCard } from '@/components/project/installations-card'
 import { ALERT_WHERE, DEPLOY_LABEL, TOOL_TYPES, projectIssues } from '@/lib/completeness'
 import { SecurityCard } from '@/components/project/security-card'
-import { AUDIT_WHERE } from '@/lib/audit-import'
+import { auditScopes } from '@/lib/audit-import'
 import { ArrowLeft } from 'lucide-react'
 import { BrandLogo } from '@/components/brand-logo'
 import { DeploymentsCard } from '@/components/deployments-card'
@@ -39,7 +39,8 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
       services: { orderBy: [{ environment: 'asc' }, { position: 'asc' }], include: { website: true, containers: { select: { name: true, state: true, detail: true } } } },
       videos: { orderBy: [{ publishedAt: { sort: 'desc', nulls: 'last' } }, { createdAt: 'desc' }], include: { channel: { select: { name: true, provider: true } } } },
       videoChannels: { include: { channel: { select: { name: true, provider: true } } } },
-      _count: { select: { services: true, advisories: { where: ALERT_WHERE } } },
+      _count: { select: { services: true } },
+      audits: true,
       advisories: { where: { resolvedAt: null }, orderBy: [{ ignoredAt: { sort: 'desc', nulls: 'first' } }, { severity: 'asc' }, { package: 'asc' }] },
       parent: { select: { id: true, name: true, services: { orderBy: [{ environment: 'asc' }, { position: 'asc' }], select: { id: true, name: true, environment: true, url: true, website: { select: { lastStatus: true } } } } } },
       parts: { where: { excluded: false }, select: { id: true, name: true, type: true, status: true, version: true }, orderBy: { name: 'asc' } },
@@ -48,8 +49,9 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
     },
   })
   if (!p) notFound()
-  const audited = !!(await prisma.project.count({ where: { id: p.id, ...AUDIT_WHERE } }))
-  const issues = projectIssues(p)
+  const audited = (await auditScopes([p.id])).get(p.id) ?? []
+  const alerting = await prisma.projectAdvisory.findMany({ where: { projectId: p.id, ...ALERT_WHERE }, select: { scope: true } })
+  const issues = projectIssues({ ...p, advisories: alerting })
   const [clients, systems, websites, servers] = await Promise.all([clientsP, systemsP, websitesP, serversP])
   // tus servidores primero; después las plataformas; y cualquier otro se escribe a mano
   const hostingOptions = [
@@ -156,7 +158,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
 
         <DeploymentsCard projectId={p.id} className="xl:col-span-3" />
 
-        {audited && <SecurityCard projectId={p.id} projectName={p.name} auditedAt={p.auditedAt} auditError={p.auditError} advisories={p.advisories} />}
+        {audited.length > 0 && <SecurityCard projectId={p.id} projectName={p.name} scopes={audited} audits={p.audits} advisories={p.advisories} />}
 
         <PartsCard parts={p.parts} />
 

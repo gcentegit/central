@@ -30,7 +30,7 @@ function ghCliToken(): string | null {
  * Token de Ajustes para un repositorio: primero el de su cuenta u organización («asociacion» para asociacion/web,
  * también grupos de GitLab como «agencia/clientes»), si no el general de ese servidor, y si no cualquiera de él.
  */
-async function tokenFor(host: string, provider: RepoRemote['provider'], path?: string | null): Promise<Token | null> {
+export async function tokenFor(host: string, provider: RepoRemote['provider'], path?: string | null): Promise<Token | null> {
   const conns = (await prisma.integrationConnection.findMany({ where: { provider: { in: ['GITHUB', 'GITLAB', 'GITEA'] } } }))
     .filter((c) => { try { const u = new URL(c.baseUrl ?? ''); return u.hostname === host || u.host === host } catch { return false } })
   const repo = (path ?? '').toLowerCase()
