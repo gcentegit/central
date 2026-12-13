@@ -1,6 +1,6 @@
 /**
  * Copias cifradas de los ficheros de variables (EnvBackup) y lectura del entorno desplegado en los contenedores.
- * Lo usan las Server Actions de secretos, la cola del trabajador y scripts/secretos-copias.ts. Nunca registra valores.
+ * Lo usan las Server Actions de secretos, scripts/tareas-servidor.ts y scripts/secretos-copias.ts. Nunca registra valores.
  */
 import { decryptJson, encryptJson } from './crypto'
 import { formatEnv, parseEnv, type EnvEntry } from './env-file'
@@ -91,11 +91,23 @@ export async function storeServerEnv(projectId: string, environment: string, ent
   return { saved, applied }
 }
 
-/** En el Mac: lee el entorno desplegado y lo guarda (storeServerEnv). */
+/** Lee el entorno desplegado y lo guarda (storeServerEnv). */
 export async function pullServerEnv(projectId: string, environment: string) {
   const targets = await envTargets(projectId, environment)
   if (!targets.length) throw new Error('Este entorno no tiene contenedores de un servidor enlazados')
   const { entries, from } = await readTargets(targets)
   if (!entries.length) throw new Error('Los contenedores no tienen variables propias')
   return { ...(await storeServerEnv(projectId, environment, entries)), count: entries.length, from }
+}
+
+/** Copia diaria: todos los entornos desplegados con contenedores enlazados. Un fallo no impide copiar los demás. */
+export async function pullAllServerEnvs(log: (line: string) => void) {
+  const names = new Map((await prisma.project.findMany({ select: { id: true, name: true } })).map((p) => [p.id, p.name]))
+  for (const { projectId, environment } of await deployedEnvs()) {
+    const label = `${names.get(projectId) ?? projectId} · ${environment}`
+    try {
+      const r = await pullServerEnv(projectId, environment)
+      log(`${r.saved ? 'copia nueva' : r.applied ? 'rellenados' : 'sin cambios'}: ${label} (${r.count} variables)`)
+    } catch (e) { log(`error: ${label}: ${(e as Error).message}`) }
+  }
 }

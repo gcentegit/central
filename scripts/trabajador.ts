@@ -15,14 +15,12 @@ import { z } from 'zod'
 import { auditDir } from '../src/lib/audit'
 import { runAssistant } from '../src/lib/claude-cli'
 import { pathMap, scanRoots } from '../src/lib/scan-roots'
-import { readContainerEnv } from '../src/lib/servers/service-env'
 import { worktreeOp } from '../src/lib/worktrees'
-import { ADMIN_USER_RE, existingAdminPublicKey, hostTarget, installInfobar, KNOWN_HOST_RE, knownFingerprints } from '../src/lib/servers/install'
 
 const BASE = (process.env.CENTRAL_URL ?? '').replace(/\/$/, '')
 const TOKEN = process.env.CENTRAL_WORKER_TOKEN ?? ''
 const EVERY_MS = 5000
-const VERSION = '4'
+const VERSION = '5'
 // una carpeta por presupuesto: Claude Code sigue la conversación (--resume) desde la misma carpeta
 const WORK = path.join(os.homedir(), 'Library', 'Application Support', 'Central', 'quotes')
 // carpetas que el Mac deja escanear; las decide el Mac, no Central (separadas por «;»)
@@ -49,33 +47,6 @@ const Assistant = z.object({
 })
 
 const Audit = z.object({ targets: z.array(z.object({ projectId: z.string().regex(/^[\w-]{1,40}$/), path: z.string().max(1000) })).max(2000) })
-const HostKey = z.string().regex(KNOWN_HOST_RE)
-const ServerInstall = z.object({
-  serverId: z.string().regex(/^[\w-]{1,40}$/),
-  host: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9.-]{0,252}$/),
-  port: z.number().int().min(1).max(65535),
-  user: z.string().regex(ADMIN_USER_RE),
-  hostKey: HostKey,
-})
-const ContainerEnv = z.object({
-  targets: z.array(z.object({
-    host: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9.-]{0,252}$/),
-    sshPort: z.number().int().min(1).max(65535),
-    adminUser: z.string().regex(ADMIN_USER_RE).nullable(),
-    hostKey: HostKey.nullable(),
-    name: z.string().regex(/^[A-Za-z0-9_.-]{1,200}$/),
-    kind: z.enum(['swarm', 'container']),
-  })).min(1).max(20),
-})
-
-/** Si el Mac aún no conoce el servidor, confía en la huella que se confirmó en Central, atada a ese host y puerto. */
-async function trustConfirmedHost(host: string, port: number, hostKey: string | null) {
-  if (!hostKey || (await knownFingerprints(host, port)).size) return
-  const [, type, key] = hostKey.split(' ')
-  await fs.mkdir(path.join(os.homedir(), '.ssh'), { recursive: true, mode: 0o700 })
-  await fs.appendFile(path.join(os.homedir(), '.ssh', 'known_hosts'), `${hostTarget(host, port)} ${type} ${key}\n`, { mode: 0o600 })
-}
-
 const Worktree = z.discriminatedUnion('action', [
   z.object({ action: z.literal('remove'), repo: z.string().max(1000), path: z.string().max(1000), localBranch: z.boolean().optional(), remoteBranch: z.boolean().optional() }),
   z.object({ action: z.literal('prune'), repo: z.string().max(1000) }),
@@ -106,36 +77,6 @@ const handlers: Record<string, (payload: unknown) => Promise<unknown>> = {
       try { results.push({ projectId: t.projectId, findings: await auditDir(t.path) }) } catch (e) { results.push({ projectId: t.projectId, error: (e as Error).message }) }
     }
     return { results }
-  },
-
-  /**
-   * Instala o actualiza infobar en un servidor con las claves de este Mac (nunca con contraseñas: no viajan por la
-   * cola). Si el Mac aún no conoce el servidor, confía en la huella que se confirmó en Central, atada a ese host.
-   */
-  async 'server-install'(payload) {
-    const { host, port, user, hostKey } = ServerInstall.parse(payload)
-    await trustConfirmedHost(host, port, hostKey)
-    return installInfobar({ host, port, user })
-  },
-
-  /**
-   * Variables del entorno desplegado de un proyecto, leídas de sus contenedores con la clave de administración del Mac
-   * (solo lectura). Central las guarda cifradas como copia; no se escriben en ningún registro.
-   */
-  async 'container-env'(payload) {
-    const { targets } = ContainerEnv.parse(payload)
-    const merged = new Map<string, string>()
-    const from: string[] = []
-    const errors: string[] = []
-    for (const t of targets) {
-      try {
-        await trustConfirmedHost(t.host, t.sshPort, t.hostKey)
-        const entries = await readContainerEnv(t, t)
-        if (entries.length) from.push(t.name)
-        for (const e of entries) if (!merged.has(e.key)) merged.set(e.key, e.value)
-      } catch (e) { errors.push((e as Error).message) }
-    }
-    return { entries: [...merged].map(([key, value]) => ({ key, value })), from, errors }
   },
 
   /** Borra un worktree fusionado o limpia los huérfanos, solo en repositorios dentro de CENTRAL_WORKER_ROOTS y sin forzar. */
@@ -184,7 +125,7 @@ async function work(job: Job) {
 
 async function beat() {
   try {
-    const r = await api('/api/worker/beat', { method: 'POST', body: JSON.stringify({ hostname: os.hostname(), version: VERSION, roots: ROOTS, adminKey: (await existingAdminPublicKey()) ?? undefined }) })
+    const r = await api('/api/worker/beat', { method: 'POST', body: JSON.stringify({ hostname: os.hostname(), version: VERSION, roots: ROOTS }) })
     if (r.status === 401) { log('token rechazado: revisa CENTRAL_WORKER_TOKEN'); return }
     if (!r.ok) { log('Central responde', r.status); return }
     const { jobs } = (await r.json()) as { jobs: Job[] }

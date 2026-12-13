@@ -17,6 +17,8 @@ x-central: &central
     CENTRAL_SSH_KNOWN_HOSTS_B64: ${CENTRAL_SSH_KNOWN_HOSTS_B64}
   volumes:
     - central-storage:/app/storage
+    # claves SSH de Central (infobar y administración) y huellas de los servidores
+    - central-ssh:/root/.ssh
 
 services:
   web:
@@ -47,4 +49,5 @@ services:
 volumes:
   central-db:
   central-storage:
+  central-ssh:
   central-kuma:

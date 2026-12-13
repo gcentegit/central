@@ -9,8 +9,7 @@ import { ENV_KEY, formatEnv, parseEnv, type EnvEntry } from './env-file'
 import { prisma } from './prisma'
 import { requireSession } from './session'
 import { lock, unlockWithPassword, unlockedUntil } from './unlock'
-import { applyEntries, envTargets, pullServerEnv, saveBackup, type BackupSource } from './secrets-store'
-import { enqueue, isRemote, macOnline, pendingFor } from './worker'
+import { applyEntries, pullServerEnv, saveBackup, type BackupSource } from './secrets-store'
 
 // Ninguna acción registra ni devuelve valores salvo las que exigen el desbloqueo.
 
@@ -126,19 +125,10 @@ export async function importLocalEnvFile(form: FormData) {
  * Lee el entorno desplegado en los contenedores enlazados a los servicios del entorno: si ha cambiado, guarda una
  * versión nueva de la copia (origen «Servidor») y actualiza los secretos con esos valores (sin borrar los que solo
  * están en Central).
- * En producción lo hace el trabajador del Mac (la clave de administración vive en el Mac).
  */
-export async function importFromServers(projectId: string, environment: string): Promise<Locked | { error: string } | { queued: true } | { saved: boolean; applied: boolean; count: number; from: string[] }> {
+export async function importFromServers(projectId: string, environment: string): Promise<Locked | { error: string } | { saved: boolean; applied: boolean; count: number; from: string[] }> {
   if (!(await requireUnlocked())) return LOCKED
   const env = Env.parse(environment)
-  if (isRemote()) {
-    const targets = await envTargets(projectId, env)
-    if (!targets.length) return { error: 'Este entorno no tiene contenedores de un servidor enlazados' }
-    if (!(await macOnline()).online) return { error: 'El Mac no está conectado: enciende el trabajador (bun run trabajador:instalar) y vuelve a intentarlo.' }
-    const waiting = (await pendingFor('container-env', 'projectId', projectId)).some((j) => (j.payload as { environment?: string }).environment === env)
-    if (!waiting) await enqueue('container-env', { projectId, environment: env, targets })
-    return { queued: true }
-  }
   try {
     const r = await pullServerEnv(projectId, env)
     refresh(projectId)

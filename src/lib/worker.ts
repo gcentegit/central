@@ -8,7 +8,7 @@ import type { Prisma } from '@/generated/prisma/client'
 import { prisma } from './prisma'
 
 /** Tipos de trabajo que el trabajador sabe hacer; ningún otro se acepta. */
-export const JOB_TYPES = ['assistant', 'scan', 'folders', 'local-status', 'env-file', 'audit', 'server-install', 'container-env', 'worktree'] as const
+export const JOB_TYPES = ['assistant', 'scan', 'folders', 'local-status', 'env-file', 'audit', 'worktree'] as const
 export type JobType = (typeof JOB_TYPES)[number]
 
 export const isRemote = () => process.env.CENTRAL_RUNTIME === 'production'
@@ -16,7 +16,6 @@ const ONLINE_MS = 60_000
 const STALE_MS = 15 * 60_000
 const SCAN_EVERY_MS = 60 * 60_000
 const AUDIT_EVERY_MS = 24 * 60 * 60_000
-const ENV_BACKUP_EVERY_MS = 24 * 60 * 60_000
 
 /** Las fechas viajan como texto en el JSON del trabajador: se vuelven a convertir en fechas al importar. */
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/
@@ -57,7 +56,7 @@ export function pendingFor(type: JobType, key: string, value: string) {
 }
 
 /** Latido del trabajador: apunta que está vivo, da por fallidos los trabajos colgados y le entrega los pendientes. */
-export async function beatAndClaim(info: { hostname?: string; version?: string; roots?: string[]; adminKey?: string }, limit = 3) {
+export async function beatAndClaim(info: { hostname?: string; version?: string; roots?: string[] }, limit = 3) {
   const now = new Date()
   await prisma.workerBeat.upsert({ where: { id: 'mac' }, update: { lastSeenAt: now, ...info }, create: { id: 'mac', lastSeenAt: now, ...info } })
   const stale = await prisma.workerJob.findMany({ where: { status: 'running', startedAt: { lt: new Date(now.getTime() - STALE_MS) } }, select: { id: true } })
@@ -70,14 +69,6 @@ export async function beatAndClaim(info: { hostname?: string; version?: string; 
   if (!lastAudit || now.getTime() - lastAudit.createdAt.getTime() > AUDIT_EVERY_MS) {
     const { auditTargets } = await import('./audit-import')
     await enqueue('audit', { targets: (await auditTargets()).map(({ projectId, path }) => ({ projectId, path })) })
-  }
-  // copia diaria del entorno desplegado (pruebas y producción) de los proyectos con contenedores enlazados
-  const lastEnv = await prisma.workerJob.findFirst({ where: { type: 'container-env', payload: { path: ['daily'], equals: true } }, orderBy: { createdAt: 'desc' }, select: { createdAt: true } })
-  if (!lastEnv || now.getTime() - lastEnv.createdAt.getTime() > ENV_BACKUP_EVERY_MS) {
-    const { deployedEnvs, envTargets } = await import('./secrets-store')
-    for (const { projectId, environment } of await deployedEnvs()) {
-      await enqueue('container-env', { projectId, environment, daily: true, targets: await envTargets(projectId, environment) })
-    }
   }
   const pending = await prisma.workerJob.findMany({ where: { status: 'pending' }, orderBy: { createdAt: 'asc' }, take: limit })
   const claimed = []
@@ -93,7 +84,7 @@ type Done = { result?: unknown; error?: string }
 
 /**
  * Qué hace Central con el resultado de cada tipo de trabajo. Si un manejador devuelve algo, se guarda eso en lugar del
- * resultado (p. ej. para no dejar variables de entorno en claro en la cola).
+ * resultado.
  */
 const handlers: Partial<Record<JobType, (payload: Prisma.JsonValue, done: Done) => Promise<unknown>>> = {
   assistant: async (payload, done) => {
@@ -120,14 +111,6 @@ const handlers: Partial<Record<JobType, (payload: Prisma.JsonValue, done: Done) 
     for (const r of results) await importAudit(r.projectId, 'error' in r ? { error: r.error } : { findings: r.findings })
     await (await import('./kuma-push')).pushSecurity().catch(() => null)
   },
-  'server-install': async (payload, done) => {
-    if (done.error) return
-    const { serverId, user } = payload as { serverId: string; user: string }
-    const { ok, log } = done.result as { ok: boolean; log: string }
-    if (!ok) throw new Error(log.slice(-400))
-    await prisma.server.update({ where: { id: serverId }, data: { adminUser: user, pausedUntil: null, nextAt: null } })
-    await (await import('./servers/collect')).runServers({ force: true, ids: [serverId] })
-  },
   worktree: async (payload, done) => {
     if (done.error) return
     const r = done.result as { ok: boolean; error?: string; notes?: string[] }
@@ -137,14 +120,6 @@ const handlers: Partial<Record<JobType, (payload: Prisma.JsonValue, done: Done) 
     // el worktree ya está borrado: lo que no se pudo con las ramas queda como error del trabajo para verlo
     if (r.notes?.length) throw new Error(`Worktree borrado. ${r.notes.join('. ')}`)
     if (p.action === 'prune' && p.projectId) await prisma.projectLocation.deleteMany({ where: { projectId: p.projectId, missing: true } })
-  },
-  'container-env': async (payload, done) => {
-    if (done.error) return
-    const { projectId, environment } = payload as { projectId: string; environment: string }
-    const { entries, from, errors } = done.result as { entries: import('./env-file').EnvEntry[]; from: string[]; errors: string[] }
-    if (!entries.length) throw new Error(errors[0] ?? 'Los contenedores no tienen variables propias')
-    const { storeServerEnv } = await import('./secrets-store')
-    return { ...(await storeServerEnv(projectId, environment, entries)), count: entries.length, from, errors }
   },
 }
 
@@ -157,8 +132,6 @@ export async function finishJob(id: string, done: Done) {
     const kept = await handlers[job.type as JobType]?.(job.payload, done)
     if (kept !== undefined) result = kept
   } catch (e) { error = (e as Error).message }
-  // las variables de entorno nunca se guardan en la cola, ni siquiera si su manejador falla
-  if (job.type === 'container-env' && result === done.result) result = undefined
   await prisma.workerJob.update({
     where: { id },
     data: { status: error ? 'error' : 'done', error, result: error ? undefined : (result as Prisma.InputJsonValue | undefined), finishedAt: new Date() },

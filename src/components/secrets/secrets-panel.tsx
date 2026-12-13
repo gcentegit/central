@@ -58,7 +58,6 @@ function Panel({ projectId, fileBase, secrets, backups, serverEnvs, revealed, se
     const r = await withUnlock(() => importFromServers(projectId, env)).finally(() => setPulling(false))
     if (!r) return
     if ('error' in r) toast.error(r.error)
-    else if ('queued' in r) toast.success('Pedido al Mac: la copia aparecerá en unos segundos (recarga la página)')
     else if (r.saved) toast.success(`${r.count} variables de ${r.from.join(', ')}: secretos actualizados y copia nueva`)
     else if (r.applied) toast.success(`${r.count} variables de ${r.from.join(', ')} añadidas a los secretos`)
     else toast.info('Sin cambios desde la última copia: no se guarda otra')

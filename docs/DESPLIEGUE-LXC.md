@@ -45,14 +45,34 @@ docker compose -f docker-compose.lxc.yml up -d --build
 | Servicio | Qué hace | Puerto en la red local |
 |---|---|---|
 | `web` | Central (Next.js); aplica las migraciones al arrancar | 3099 |
-| `tareas` | Lee los servidores cada minuto, comprueba las webs y sincroniza Uptime Kuma cada 10 minutos | — |
+| `tareas` | Lee los servidores cada minuto, comprueba las webs y sincroniza Uptime Kuma cada 10 minutos, copia las variables de los contenedores cada día | — |
 | `db` | PostgreSQL 17 | — (no sale del compose) |
 | `kuma` | Uptime Kuma, avisos de webs caídas | 3098 |
 
 Entra en `http://<ip-del-lxc>:3099` con la contraseña del paso 3. En Ajustes, la conexión con Uptime Kuma usa
 `http://kuma:3001`.
 
-## 5. Actualizar
+## 5. Conectar los servidores
+
+En **Servidores › Dar de alta**, con cada VPS:
+
+1. Escribe el nombre, el host y el puerto SSH.
+2. Compara la huella que muestra la ficha con la del servidor
+   (`ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub`) y confírmala.
+3. Pulsa «Instalar infobar». Lo recomendado es autorizar antes la clave de Central: «Mostrar la clave de Central»,
+   copiarla al final de `~/.ssh/authorized_keys` del usuario administrador e instalar con la contraseña vacía.
+   También puedes escribir la contraseña o pegar una clave privada, pero Central va por HTTP en tu red local y ese
+   dato viaja sin cifrar entre tu navegador y el LXC.
+
+Las claves SSH se crean solas la primera vez y viven en el volumen `central-ssh`. La de administración
+(`central_admin_ed25519`) abre los VPS como administrador: quien entre en el LXC entra en ellos. Si borras el volumen,
+hay que volver a instalar infobar en cada servidor. Para retirar el acceso, quita la línea `central-admin` de
+`~/.ssh/authorized_keys` en el VPS.
+
+Cada día, y al arrancar, `tareas` copia cifradas las variables de los contenedores enlazados a proyectos. El resultado
+se ve con `docker compose -f docker-compose.lxc.yml logs tareas | grep variables`.
+
+## 6. Actualizar
 
 ```bash
 cd /opt/central && git pull && docker compose -f docker-compose.lxc.yml up -d --build

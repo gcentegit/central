@@ -1,8 +1,11 @@
 /**
  * Instala o actualiza infobar en un servidor desde Central, sin terminal: lo mismo que remote/alta-servidor.sh.
- * Entra UNA vez con el usuario administrador y su contraseña (o una clave del Mac), sube los scripts de remote/
+ * Entra con la clave de administración de Central si el servidor ya la acepta; si no, UNA vez con la contraseña o la
+ * clave privada que se escriben en la ventana. Sube los scripts de remote/
  * a una carpeta temporal y ejecuta instalar-en-servidor.sh como root (con sudo si hace falta).
- * La contraseña solo vive en memoria durante la conexión: no se guarda ni se escribe en ningún registro.
+ * La contraseña y la clave pegada solo viven en memoria durante la conexión: no se guardan ni se escriben en ningún registro.
+ * Las dos claves de Central (infobar y administración) se crean en ~/.ssh la primera vez; en el servidor, esa carpeta
+ * es un volumen persistente.
  * La huella del servidor tiene que estar ya en ~/.ssh/known_hosts (si no, la ficha pide confirmarla antes).
  */
 import { execFile, spawn } from 'node:child_process'
@@ -12,8 +15,8 @@ import { readFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import path from 'node:path'
 import { promisify } from 'node:util'
-import { readdir } from 'node:fs/promises'
 import { Client, utils, type AnyAuthMethod } from 'ssh2'
+import { classifySshError } from './ssh'
 
 const run = promisify(execFile)
 const KEY = `${homedir()}/.ssh/infobar_ed25519`
@@ -24,9 +27,6 @@ export const KNOWN_HOST_RE = /^(\S+) (ssh-ed25519|ssh-rsa|ecdsa-sha2-nistp(256|3
 export const hostTarget = (host: string, port: number) => (port === 22 ? host : `[${host}]:${port}`)
 
 export const ADMIN_KEY = `${homedir()}/.ssh/central_admin_ed25519`
-
-/** Clave pública de administración si ya existe (sin crearla): el trabajador la manda con el latido. */
-export const existingAdminPublicKey = () => readFile(`${ADMIN_KEY}.pub`, 'utf8').then((k) => k.trim(), () => null)
 
 /**
  * Clave de administrador de Central (sin frase), para servidores que solo aceptan claves: se añade una vez en el panel
@@ -44,52 +44,16 @@ async function acceptedMethods(host: string, port: number, user: string) {
   return r.stderr.match(/Permission denied \(([^)]*)\)/)?.[1]?.split(',') ?? null
 }
 
-/** La clave dedicada de este Mac (sin frase): se crea la primera vez. */
+/** La clave de solo lectura de infobar (sin frase): se crea la primera vez. */
 async function publicKey() {
   if (!existsSync(KEY)) await run('ssh-keygen', ['-q', '-t', 'ed25519', '-N', '', '-C', 'infobar@central', '-f', KEY])
   return (await readFile(`${KEY}.pub`, 'utf8')).trim().split(/\s+/).slice(0, 2).join(' ')
 }
 
-/** Huellas SHA256 que este Mac ya confía para el host. */
+/** Huellas SHA256 que Central ya confía para el host. */
 export async function knownFingerprints(host: string, port: number) {
   const { stdout } = await run('ssh-keygen', ['-l', '-F', hostTarget(host, port)]).catch(() => ({ stdout: '' }))
   return new Set([...stdout.matchAll(/SHA256:[A-Za-z0-9+/]+/g)].map((m) => m[0]))
-}
-
-/** Contraseña guardada en el Llavero de macOS para ese host y usuario (macOS pide permiso la primera vez). Nunca se guarda en Central. */
-async function keychainPassword(host: string, user: string) {
-  if (process.platform !== 'darwin') return undefined
-  for (const kind of ['find-internet-password', 'find-generic-password']) {
-    const r = await run('security', [kind, '-s', host, '-a', user, '-w'], { timeout: 30_000 }).catch(() => null)
-    const pw = r?.stdout.replace(/\n$/, '')
-    if (pw) return pw
-  }
-  return undefined
-}
-
-/**
- * Claves privadas del Mac que valdrían como con `ssh` en la terminal: las que `ssh -G` usaría para ese host
- * (respeta ~/.ssh/config) y el resto de ~/.ssh. Se saltan las que tienen frase de paso y la de infobar (solo lee).
- */
-async function adminKeys(host: string, port: number, user: string, passphrase?: string) {
-  const dir = `${homedir()}/.ssh`
-  // claves cuya frase de paso está en el Llavero de macOS: se cargan en el agente sin preguntar
-  if (process.platform === 'darwin') await run('ssh-add', ['--apple-load-keychain'], { timeout: 5000 }).catch(() => {})
-  const { stdout } = await run('ssh', ['-G', '-p', String(port), `${user}@${host}`]).catch(() => ({ stdout: '' }))
-  const fromConfig = [...stdout.matchAll(/^identityfile (.+)$/gm)].map((m) => m[1].replace(/^~/, homedir()))
-  const agent = stdout.match(/^identityagent (.+)$/m)?.[1]?.replace(/^~/, homedir())
-  const others = (await readdir(dir).catch(() => [] as string[])).filter((f) => !/\.pub$|known_hosts|config|authorized_keys|infobar/.test(f)).map((f) => path.join(dir, f))
-  const keys: { file: string; key: Buffer; passphrase?: string }[] = []
-  for (const file of [...new Set([...fromConfig, ...others])]) {
-    if (file.includes('infobar') || !existsSync(file)) continue
-    const key = await readFile(file).catch(() => null)
-    if (!key || key.length > 20_000 || !/PRIVATE KEY/.test(key.toString('utf8', 0, 200))) continue
-    if (!(utils.parseKey(key) instanceof Error)) keys.push({ file, key })
-    // con frase de paso: se prueba lo escrito en «Contraseña» como frase de la clave
-    else if (passphrase && !(utils.parseKey(key, passphrase) instanceof Error)) keys.push({ file, key, passphrase })
-  }
-  const agentSock = agent && agent !== 'none' && !agent.startsWith('SSH_AUTH_SOCK') ? agent : process.env.SSH_AUTH_SOCK
-  return { keys, agent: agentSock && existsSync(agentSock) ? agentSock : undefined }
 }
 
 /** `privateKey`: una clave pegada en la ventana (p. ej. la que muestra Dokploy); solo vive en memoria durante la conexión. */
@@ -97,24 +61,23 @@ type Opts = { host: string; port: number; user: string; password?: string; priva
 
 export async function installInfobar({ host, port, user, password, privateKey }: Opts): Promise<{ ok: boolean; log: string }> {
   if (!ADMIN_USER_RE.test(user)) return { ok: false, log: 'Usuario no válido' }
-  password ||= await keychainPassword(host, user)
-  const creds = await adminKeys(host, port, user, password)
+  let pasted: { key: Buffer; passphrase?: string } | null = null
   if (privateKey?.trim()) {
     const key = Buffer.from(privateKey.trim().replace(/\r\n?/g, '\n') + '\n')
     const plain = !(utils.parseKey(key) instanceof Error)
     if (!plain && (!password || utils.parseKey(key, password) instanceof Error)) return { ok: false, log: 'La clave pegada no es una clave privada válida (o tiene frase de paso: escríbela en «Contraseña»)' }
-    creds.keys.unshift({ file: 'pegada', key, passphrase: plain ? undefined : password })
+    pasted = { key, passphrase: plain ? undefined : password }
   }
   const pub = await publicKey()
   const trusted = await knownFingerprints(host, port)
-  if (!trusted.size) return { ok: false, log: 'Este Mac aún no confía en la clave del servidor: confírmala primero en su ficha.' }
+  if (!trusted.size) return { ok: false, log: 'Central aún no confía en la clave del servidor: confírmala primero en su ficha.' }
   const scripts = await Promise.all(FILES.map(async (f) => [f, await readFile(path.join(process.cwd(), 'remote', f))] as const))
   type Exec = (cmd: string, stdin?: string | Buffer) => Promise<{ code: number; out: string }>
   let exec: Exec
   let close = () => {}
   let log = ''
 
-  // 1) el ssh del Mac, igual que en la terminal (agente, claves de ~/.ssh y la de Central), con la huella estricta
+  // 1) ssh con la clave de administración de Central, con la huella estricta
   const openssh: Exec = (cmd, stdin) => new Promise((resolve) => {
     const args = ['-o', 'BatchMode=yes', '-o', 'StrictHostKeyChecking=yes', '-o', 'ConnectTimeout=8', '-o', 'ServerAliveInterval=5',
       ...(existsSync(ADMIN_KEY) ? ['-i', ADMIN_KEY] : []), '-p', String(port), '--', `${user}@${host}`, cmd]
@@ -127,9 +90,13 @@ export async function installInfobar({ host, port, user, password, privateKey }:
     child.on('error', () => { clearTimeout(timer); resolve({ code: 255, out: 'no se pudo lanzar ssh' }) })
     child.stdin.end(stdin ?? '')
   })
-  if ((await openssh('true')).code === 0) exec = openssh
-  else {
-  // 2) si no entra con claves: contraseña, frase de paso o clave pegada, con la biblioteca ssh2
+  const first = await openssh('true')
+  if (first.code === 0) exec = openssh
+  else if (!password && !pasted) {
+    const { error } = classifySshError(first.out, first.code)
+    return { ok: false, log: error === 'autenticacion' ? `${user} todavía no acepta la clave de Central. Escribe su contraseña, pega una clave privada que entre, o añade la clave de Central (en esta misma ventana) al servidor y vuelve a pulsar «Instalar».` : error === 'clave de host no confiada' ? 'La huella del servidor no coincide con la confirmada' : `No se pudo conectar: ${error}` }
+  } else {
+  // 2) si aún no acepta la clave de Central: la clave pegada o la contraseña, con la biblioteca ssh2
   const conn = new Client()
   close = () => conn.end()
   exec = (cmd, stdin) => new Promise((resolve, reject) => {
@@ -147,10 +114,8 @@ export async function installInfobar({ host, port, user, password, privateKey }:
   try {
     await new Promise<void>((resolve, reject) => {
       conn.on('ready', () => resolve()).on('error', reject)
-      // como ssh en la terminal: agente, claves del Mac y, si no entra, contraseña
       const methods: AnyAuthMethod[] = [
-        ...(creds.agent ? [{ type: 'agent', username: user, agent: creds.agent } as AnyAuthMethod] : []),
-        ...creds.keys.map((k) => ({ type: 'publickey', username: user, key: k.key, passphrase: k.passphrase }) as AnyAuthMethod),
+        ...(pasted ? [{ type: 'publickey', username: user, ...pasted } as AnyAuthMethod] : []),
         ...(password ? [{ type: 'password', username: user, password } as AnyAuthMethod, { type: 'keyboard-interactive', username: user, prompt: (_n: string, _i: string, _l: string, prompts: unknown[], finish: (r: string[]) => void) => finish(prompts.map(() => password)) } as AnyAuthMethod] : []),
       ]
       conn.connect({
@@ -166,7 +131,7 @@ export async function installInfobar({ host, port, user, password, privateKey }:
       const methods = await acceptedMethods(host, port, user)
       if (methods && !methods.includes('password') && !methods.includes('keyboard-interactive')) return { ok: false, log: `Este servidor no deja entrar a ${user} con contraseña, solo con clave. Añade la clave de Central (en esta misma ventana) en el panel de tu proveedor y vuelve a pulsar «Instalar» sin contraseña.` }
     }
-    return { ok: false, log: /authentication/i.test(m) ? (password ? `No entra como ${user}: ni con las claves de este Mac (${creds.keys.length}) ni con la contraseña` : `No entra como ${user} con ninguna de las ${creds.keys.length} claves de este Mac${creds.agent ? ' ni con el agente SSH' : ''}. Lo más directo: copia la clave de Central de esta ventana, añádela en la lista de claves SSH de tu proveedor y vuelve a pulsar. Si el proveedor te dio su propia clave, guárdala en ~/.ssh del Mac (con su frase en el Llavero). Solo hace falta una vez por servidor.`) : /verification/i.test(m) ? 'La huella del servidor no coincide con la confirmada' : `No se pudo conectar: ${m}` }
+    return { ok: false, log: /authentication/i.test(m) ? `No entra como ${user} con ${pasted ? 'la clave pegada' : 'esa contraseña'}` : /verification/i.test(m) ? 'La huella del servidor no coincide con la confirmada' : `No se pudo conectar: ${m}` }
   }
 
   }
@@ -181,9 +146,9 @@ export async function installInfobar({ host, port, user, password, privateKey }:
     // con sudo, la contraseña va por stdin (-S), nunca en la orden
     const r = isRoot ? await exec(install) : await exec(`sudo -S -p '' sh -c "${install.replaceAll('"', '\\"').replaceAll('$', '\\$')}"`, `${password ?? ''}\n`)
     log = r.out.replace(/\[sudo\][^\n]*\n?/g, '').trim()
-    if (r.code !== 0) return { ok: false, log: /incorrect password|sorry, try again|not in the sudoers/i.test(log) ? `sudo ha rechazado a ${user}: entra como root o usa un usuario con sudo.` : log || `La instalación terminó con el código ${r.code}` }
+    if (r.code !== 0) return { ok: false, log: /incorrect password|sorry, try again|not in the sudoers/i.test(log) ? (password ? `sudo ha rechazado a ${user}: entra como root o usa un usuario con sudo.` : `${user} entra con la clave de Central, pero su sudo pide contraseña: escríbela y vuelve a pulsar «Instalar».`) : log || `La instalación terminó con el código ${r.code}` }
     // la clave de administración de Central queda autorizada para este usuario: así las próximas actualizaciones
-    // (y el mantenimiento desde el Mac) entran sin contraseña. Sin duplicarla y con salto de línea final, para no
+    // y la copia diaria de variables entran sin contraseña. Sin duplicarla y con salto de línea final, para no
     // pegarla a la última clave del fichero.
     const adminPub = await adminPublicKey()
     const body = adminPub.split(/\s+/)[1]

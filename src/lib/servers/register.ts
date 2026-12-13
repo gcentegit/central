@@ -69,8 +69,8 @@ async function knownLine(host: string, port: number) {
 }
 
 /**
- * La huella confirmada vive en la BD y ~/.ssh/known_hosts se repone a partir de ella: en producción el fichero se
- * pierde con cada despliegue. Un servidor sin huella guardada toma la que este equipo ya confía.
+ * La huella confirmada vive en la BD y ~/.ssh/known_hosts se repone a partir de ella: así se
+ * recuperan aunque se pierda el fichero. Un servidor sin huella guardada toma la que este equipo ya confía.
  */
 export async function syncKnownHosts(servers: { id: string; host: string; sshPort: number; hostKey: string | null }[]) {
   const file = await readFile(KNOWN_HOSTS(), 'utf8').catch(() => '')

@@ -17,10 +17,10 @@ x-central: &central
     CENTRAL_API_TOKEN: ${CENTRAL_API_TOKEN}
     CENTRAL_WORKER_TOKEN: ${CENTRAL_WORKER_TOKEN}
     CENTRAL_OWNERS: ${CENTRAL_OWNERS:-}
-    CENTRAL_SSH_KEY_B64: ${CENTRAL_SSH_KEY_B64:-}
-    CENTRAL_SSH_KNOWN_HOSTS_B64: ${CENTRAL_SSH_KNOWN_HOSTS_B64:-}
   volumes:
     - central-storage:/app/storage
+    # claves SSH de Central (infobar y administración) y huellas de los servidores
+    - central-ssh:/root/.ssh
 
 services:
   web:
@@ -70,4 +70,5 @@ services:
 volumes:
   central-db:
   central-storage:
+  central-ssh:
   central-kuma:

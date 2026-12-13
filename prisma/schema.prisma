@@ -830,7 +830,7 @@ model Deployment {
 // por ellos (solo salen conexiones del Mac), los hace y devuelve el resultado. Tipos fijos: ver src/lib/worker.ts.
 model WorkerJob {
   id         String    @id @default(cuid())
-  type       String    // assistant | scan | folders | local-status | env-file | audit | server-install
+  type       String    // assistant | scan | folders | local-status | env-file | audit | worktree
   payload    Json
   status     String    @default("pending") // pending | running | done | error
   result     Json?

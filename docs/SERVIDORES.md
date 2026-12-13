@@ -63,11 +63,11 @@ Se usan **los mismos scripts remotos** de infobar, copiados en `remote/` (`alta-
 
 Decidido (opción A): Central implementa en TypeScript el lado del Mac (`src/lib/servers/`: `ssh.ts`, `parse.ts`, `status.ts`, `external.ts`, `collect.ts`, `match.ts`, `register.ts`) con las mismas reglas y umbrales; la especificación de referencia está en `plans/reports/scout-261026-1303-referencia-costguard-servidores.md`. `alta-servidor.sh` registra en Central (`bun scripts/servidores.ts registrar`), no en CostGuard.
 
-Alta: en **Servidores › Dar de alta** (nombre, host, puerto, proveedor, panel). Central lo lee al momento; si la clave del servidor no es de confianza, la ficha muestra la huella para confirmarla, y si `infobar` no está instalado, el comando `remote/alta-servidor.sh` que hay que lanzar en la terminal.
+Alta: en **Servidores › Dar de alta** (nombre, host, puerto, proveedor, panel). Central lo lee al momento; si la clave del servidor no es de confianza, la ficha muestra la huella para confirmarla, y si `infobar` no está instalado, el botón «Instalar infobar».
 
-La huella confirmada se guarda en la BD (`Server.hostKey`, la línea de `known_hosts`) y Central la repone en `~/.ssh/known_hosts` antes de cada lectura (`syncKnownHosts` en `register.ts`): en producción el fichero se pierde con cada despliegue. Un servidor sin huella guardada toma la que el equipo ya confía.
+La huella confirmada se guarda en la BD (`Server.hostKey`, la línea de `known_hosts`) y Central la repone en `~/.ssh/known_hosts` antes de cada lectura (`syncKnownHosts` en `register.ts`): así se recuperan aunque se pierda el fichero. Un servidor sin huella guardada toma la que el equipo ya confía.
 
-**Desde producción** el alta y la huella funcionan igual. «Instalar» no entra desde el contenedor: encola un trabajo `server-install` y el trabajador del Mac instala con las claves del Mac (o la contraseña de su Llavero); las contraseñas y las claves pegadas no pasan por la cola, así que para un servidor que solo acepta contraseña escrita se instala desde Central en el Mac. La ficha muestra si la instalación está pedida, en curso o ha fallado, y la clave de administración que enseña es la del Mac (llega con el latido).
+**Instalar infobar** se hace siempre desde Central, también cuando corre en un servidor: entra con su clave de administración si el servidor ya la acepta o, si no, con la contraseña o la clave privada escritas en la ventana (solo en memoria durante esa conexión). Al terminar, deja autorizada la clave de administración para las próximas veces. Las dos claves de Central (`infobar_ed25519`, solo lectura, y `central_admin_ed25519`, administración) se crean la primera vez en `~/.ssh`; con Docker, esa carpeta es el volumen `central-ssh`.
 
 Nunca se copian claves privadas al repo ni a la BD: Central guarda la **ruta** de la clave, no la clave.
 
