@@ -1,30 +1,46 @@
 /**
- * Trabajador del Mac: con Central en producción, hace lo que solo puede hacer este Mac. Solo sale hacia Central:
- * cada pocos segundos avisa de que está vivo, recoge trabajos y devuelve el resultado. Nada entra en el Mac.
+ * Trabajador de Central: con Central en un servidor, hace lo que solo puede hacer el equipo que tiene las carpetas de
+ * los proyectos (el VPS de desarrollo con systemd, trabajador-linux.sh; o un Mac con launchd, trabajador-mac.sh). Solo
+ * sale hacia Central: cada pocos segundos avisa de que está vivo, recoge trabajos y devuelve el resultado.
  *
  * Seguridad: solo acepta los tipos de trabajo de `handlers`, valida cada dato con Zod y nunca ejecuta comandos ni
  * opciones que vengan de Central: el comando de Claude Code se construye en src/lib/claude-cli.ts con opciones fijas.
+ * Si no puede escribir en sus carpetas (así lo instala trabajador-linux.sh), ni hace git fetch ni borra worktrees.
  *
- *   CENTRAL_URL=http://central:3099  CENTRAL_WORKER_TOKEN=…  bun run trabajador
+ *   CENTRAL_URL=http://central:3099  CENTRAL_WORKER_TOKEN=…  CENTRAL_WORKER_ROOTS=/carpeta  bun run trabajador
  */
-import { existsSync } from 'node:fs'
+import { accessSync, constants, existsSync } from 'node:fs'
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { z } from 'zod'
-import { auditDir } from '../src/lib/audit'
+import { auditDir, OSV_BIN } from '../src/lib/audit'
 import { runAssistant } from '../src/lib/claude-cli'
 import { pathMap, scanRoots } from '../src/lib/scan-roots'
+import { insideRoots } from '../src/lib/worker-routing'
 import { worktreeOp } from '../src/lib/worktrees'
 
 const BASE = (process.env.CENTRAL_URL ?? '').replace(/\/$/, '')
 const TOKEN = process.env.CENTRAL_WORKER_TOKEN ?? ''
 const EVERY_MS = 5000
-const VERSION = '5'
+const VERSION = '6'
+const NAME = (process.env.CENTRAL_WORKER_NAME || os.hostname()).replace(/[^\w.-]/g, '-').slice(0, 60)
 // una carpeta por presupuesto: Claude Code sigue la conversación (--resume) desde la misma carpeta
-const WORK = path.join(os.homedir(), 'Library', 'Application Support', 'Central', 'quotes')
-// carpetas que el Mac deja escanear; las decide el Mac, no Central (separadas por «;»)
+const WORK = path.join(os.homedir(), ...(process.platform === 'darwin' ? ['Library', 'Application Support', 'Central'] : ['.local', 'share', 'central']), 'quotes')
+// carpetas que se dejan escanear; se deciden en este equipo, no en Central (separadas por «;»)
 const ROOTS = (process.env.CENTRAL_WORKER_ROOTS ?? '').split(';').map((r) => r.trim()).filter((r) => path.isAbsolute(r))
+
+const canWrite = (dir: string) => { try { accessSync(dir, constants.W_OK); return true } catch { return false } }
+/** Las carpetas son solo de lectura para este trabajador. */
+const readOnly = () => !ROOTS.some(canWrite)
+
+/** Lo que este equipo puede hacer de verdad; Central no le entrega nada más. */
+const jobTypes = () => [
+  ...(ROOTS.length ? ['scan'] : []),
+  ...(ROOTS.length && Bun.which(OSV_BIN) ? ['audit'] : []),
+  ...(ROOTS.length && !readOnly() ? ['worktree'] : []),
+  ...(Bun.which('claude') ? ['assistant'] : []),
+]
 
 if (!/^https?:\/\//.test(BASE) || TOKEN.length < 32) {
   console.error('Faltan CENTRAL_URL o CENTRAL_WORKER_TOKEN (32+ caracteres)')
@@ -62,18 +78,18 @@ const handlers: Record<string, (payload: unknown) => Promise<unknown>> = {
   async scan(payload) {
     const { fetch, known } = Scan.parse(payload)
     const roots = ROOTS.filter((r) => existsSync(r))
-    if (!roots.length) throw new Error('El Mac no tiene carpetas que escanear: define CENTRAL_WORKER_ROOTS en el trabajador (o el disco no está conectado)')
-    const inside = (p: string) => roots.some((r) => p === r || p.startsWith(r.replace(/\/$/, '') + '/'))
-    const projects = scanRoots(roots, pathMap(), log, fetch)
-    return { roots, projects, existing: [...roots, ...known.filter((p) => inside(p) && existsSync(p))] }
+    if (!roots.length) throw new Error('El trabajador no encuentra ninguna de sus carpetas (CENTRAL_WORKER_ROOTS): ¿han cambiado de sitio o el disco no está conectado?')
+    const projects = scanRoots(roots, pathMap(), log, readOnly() ? 'none' : fetch)
+    // con solo lectura tampoco se ve lo de fuera de las carpetas: un worktree de otro sitio no es que falte, es que no se sabe
+    if (readOnly()) for (const p of projects) p.locations = p.locations.filter((l) => !l.dir.missing || insideRoots(l.dir.fsPath, roots))
+    return { roots, projects, existing: [...roots, ...known.filter((p) => insideRoots(p, roots) && existsSync(p))] }
   },
 
   /** Auditoría de dependencias (osv-scanner) de las carpetas de proyecto que estén dentro de CENTRAL_WORKER_ROOTS. */
   async audit(payload) {
     const { targets } = Audit.parse(payload)
-    const inside = (p: string) => path.isAbsolute(p) && !p.split('/').includes('..') && ROOTS.some((r) => p.startsWith(r.replace(/\/$/, '') + '/'))
     const results = []
-    for (const t of targets.filter((x) => inside(x.path) && existsSync(x.path))) {
+    for (const t of targets.filter((x) => insideRoots(x.path, ROOTS) && existsSync(x.path))) {
       try { results.push({ projectId: t.projectId, findings: await auditDir(t.path) }) } catch (e) { results.push({ projectId: t.projectId, error: (e as Error).message }) }
     }
     return { results }
@@ -82,8 +98,7 @@ const handlers: Record<string, (payload: unknown) => Promise<unknown>> = {
   /** Borra un worktree fusionado o limpia los huérfanos, solo en repositorios dentro de CENTRAL_WORKER_ROOTS y sin forzar. */
   async worktree(payload) {
     const op = Worktree.parse(payload)
-    const inside = (p: string) => ROOTS.some((r) => p.startsWith(r.replace(/\/$/, '') + '/'))
-    if (!inside(op.repo)) return { ok: false, error: 'Ese repositorio no está en las carpetas que este Mac deja tocar' }
+    if (!insideRoots(op.repo, ROOTS)) return { ok: false, error: 'Ese repositorio no está en las carpetas que este trabajador deja tocar' }
     return worktreeOp(op)
   },
 
@@ -123,18 +138,23 @@ async function work(job: Job) {
   running.delete(job.id)
 }
 
+// solo se apunta cuando cambia: con un latido cada 5 s, repetirlo llenaría el registro
+let state = ''
+const report = (now: string) => { if (now !== state) log(now); state = now }
+
 async function beat() {
   try {
-    const r = await api('/api/worker/beat', { method: 'POST', body: JSON.stringify({ hostname: os.hostname(), version: VERSION, roots: ROOTS }) })
-    if (r.status === 401) { log('token rechazado: revisa CENTRAL_WORKER_TOKEN'); return }
-    if (!r.ok) { log('Central responde', r.status); return }
+    const r = await api('/api/worker/beat', { method: 'POST', body: JSON.stringify({ name: NAME, hostname: os.hostname(), version: VERSION, roots: ROOTS, jobs: jobTypes() }), signal: AbortSignal.timeout(30_000) })
+    if (r.status === 401) return report('token rechazado: revisa CENTRAL_WORKER_TOKEN')
+    if (!r.ok) return report(`Central responde ${r.status}`)
     const { jobs } = (await r.json()) as { jobs: Job[] }
+    report('conectado con Central')
     for (const j of jobs) if (!running.has(j.id)) void work(j)
   } catch (e) {
-    log('sin conexión con Central:', (e as Error).message)
+    report(`sin conexión con Central: ${(e as Error).message}`)
   }
 }
 
-log(`trabajador del Mac conectado a ${BASE}`)
+log(`trabajador «${NAME}» para ${BASE}; sabe hacer: ${jobTypes().join(', ') || 'nada (revisa CENTRAL_WORKER_ROOTS)'}`)
 await beat()
 setInterval(beat, EVERY_MS)

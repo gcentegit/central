@@ -830,7 +830,8 @@ model Deployment {
 // por ellos (solo salen conexiones del Mac), los hace y devuelve el resultado. Tipos fijos: ver src/lib/worker.ts.
 model WorkerJob {
   id         String    @id @default(cuid())
-  type       String    // assistant | scan | folders | local-status | env-file | audit | worktree
+  type       String    // assistant | scan | audit | worktree
+  worker     String?   // solo para ese trabajador (el que ve las carpetas); vacío = cualquiera que sepa hacerlo
   payload    Json
   status     String    @default("pending") // pending | running | done | error
   result     Json?
@@ -843,14 +844,14 @@ model WorkerJob {
   @@index([status, createdAt])
 }
 
-// Último latido del trabajador: si no llega en un rato, Central avisa de que el Mac no está conectado.
+// Último latido de cada trabajador: si no llega en un rato, Central lo da por desconectado.
 model WorkerBeat {
-  id         String   @id @default("mac")
+  id         String   @id // nombre del trabajador (el del equipo, o CENTRAL_WORKER_NAME)
   lastSeenAt DateTime
   hostname   String?
   version    String?
-  roots      String[] // carpetas que el Mac deja escanear (CENTRAL_WORKER_ROOTS)
-  adminKey   String?  // clave pública de administración de Central en el Mac (para mostrarla en producción)
+  roots      String[] // carpetas que deja escanear (CENTRAL_WORKER_ROOTS)
+  jobs       String[] // tipos de trabajo que sabe hacer
 }
 
 // ───────── Apps conectadas ─────────

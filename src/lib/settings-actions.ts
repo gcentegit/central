@@ -85,12 +85,15 @@ export async function syncAll() {
   done()
 }
 
-/** Escanea ahora las carpetas raíz guardadas (solo funciona en el equipo que tiene esas carpetas). */
+/** Escanea ahora las carpetas raíz guardadas (en producción, se lo pide a los trabajadores que las tienen). */
 export async function scanNow() {
   await requireSession()
   const { enqueueScan, isRemote } = await import('./worker')
-  // en producción las carpetas están en el Mac: se le pide el escaneo
-  if (isRemote()) { await enqueueScan('active'); revalidatePath('/', 'layout'); return }
+  if (isRemote()) {
+    if (!(await enqueueScan('active'))) return { error: 'Todavía no se ha conectado ningún trabajador con carpetas que escanear' }
+    revalidatePath('/', 'layout')
+    return
+  }
   const { scanAndImport } = await import('./scan-import')
   await scanAndImport()
   revalidatePath('/', 'layout')
@@ -101,7 +104,7 @@ const RootForm = z.object({ path: z.string().trim().min(2).max(500) })
 /** Añade una carpeta raíz y la escanea en el momento. Tiene que existir en este equipo. */
 export async function addScanRoot(form: FormData) {
   await requireSession()
-  if ((await import('./worker')).isRemote()) return { error: 'En producción, las carpetas que se escanean se eligen en el Mac (CENTRAL_WORKER_ROOTS del trabajador)' }
+  if ((await import('./worker')).isRemote()) return { error: 'En producción, las carpetas que se escanean se eligen en cada trabajador (CENTRAL_WORKER_ROOTS)' }
   const parsed = RootForm.safeParse(Object.fromEntries(form))
   if (!parsed.success) return { error: 'La ruta tiene que tener al menos 2 caracteres' }
   const fs = await import('node:fs')

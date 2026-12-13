@@ -15,7 +15,7 @@ const ENVS = [
   { value: 'production', label: 'Producción' },
 ] as const
 
-/** Cómo se lanza el proyecto en cada entorno: Local (este Mac), Pruebas y Producción. */
+/** Cómo se lanza el proyecto en cada entorno: Local (el equipo de desarrollo), Pruebas y Producción. */
 export async function EnvironmentsCard({ projectId }: { projectId: string }) {
   const p = await prisma.project.findUniqueOrThrow({
     where: { id: projectId },
@@ -72,7 +72,7 @@ export async function EnvironmentsCard({ projectId }: { projectId: string }) {
   }))
 
   return (
-    <Card title="Entornos" className="xl:col-span-3" note="Dónde se lanza el proyecto: en este Mac, en pruebas y en producción. Marca los entornos que usa; si no marcas ninguno, se deducen de sus carpetas y servicios.">
+    <Card title="Entornos" className="xl:col-span-3" note="Dónde se lanza el proyecto: en el equipo de desarrollo, en pruebas y en producción. Marca los entornos que usa; si no marcas ninguno, se deducen de sus carpetas y servicios.">
       <ActionForm action={setProjectEnvironments} success="Entornos guardados" className="mb-5 flex flex-wrap items-center gap-5">
         <input type="hidden" name="id" value={projectId} />
         {ENVS.map((e) => <Checkbox key={e.value} name="environments" value={e.value} defaultChecked={active.includes(e.value)} label={e.label} />)}

@@ -4,7 +4,7 @@ import { applyProposal, clearConversation } from '@/lib/assistant-actions'
 import { parseProposal, type Proposal } from '@/lib/quote-ai'
 import { moneyRange } from '@/lib/quotes'
 import { ActionForm, AutoRefresh, Card, ConfirmAction, Notice, Pill, SubmitButton, cn } from '@/components/ui'
-import { isRemote, macOnline, pendingFor } from '@/lib/worker'
+import { isRemote, pendingFor, workerFor } from '@/lib/worker'
 import { ago } from '@/lib/format'
 import { AssistantForm } from './assistant-form'
 import { Markdown } from './markdown'
@@ -46,15 +46,15 @@ function ProposalPreview({ id, p, applied, latest }: { id: string; p: Proposal; 
 
 /** Chat con Claude Code para preparar el presupuesto a partir de documentos o un listado de tareas. */
 export async function AssistantCard({ quoteId, empty }: { quoteId: string; empty: boolean }) {
-  const [messages, pending, mac] = await Promise.all([
+  const [messages, pending, worker] = await Promise.all([
     prisma.quoteMessage.findMany({ where: { quoteId }, orderBy: { createdAt: 'asc' } }),
     isRemote() ? pendingFor('assistant', 'quoteId', quoteId) : [],
-    isRemote() ? macOnline() : null,
+    isRemote() ? workerFor('assistant') : null,
   ])
   const lastProposal = [...messages].reverse().find((m) => m.proposal)?.id
   return (
     <Card title="Asistente de presupuestos" className="xl:col-span-3"
-      note="Pásale los documentos del cliente o un listado de tareas: los analiza y propone el presupuesto por fases o paquetes (sin horas), con rangos cuando hay incertidumbre. Usa Claude Code de este Mac."
+      note="Pásale los documentos del cliente o un listado de tareas: los analiza y propone el presupuesto por fases o paquetes (sin horas), con rangos cuando hay incertidumbre. Usa Claude Code con tu suscripción."
       action={messages.length > 0 && (
         <ConfirmAction action={clearConversation} fields={{ quoteId }} variant="ghost" title="Empezar de nuevo" confirmLabel="Borrar conversación"
           description="Se borran la conversación y los documentos subidos. El presupuesto no se toca." success="Conversación borrada">
@@ -85,13 +85,13 @@ export async function AssistantCard({ quoteId, empty }: { quoteId: string; empty
         </p>
       )}
       {pending.length > 0 && (
-        <Notice tone={mac?.online ? 'info' : 'warn'} title={mac?.online ? 'El asistente está trabajando en tu Mac' : 'Esperando a que se conecte tu Mac'} className="mb-4">
-          {mac?.online ? 'Lee los documentos y prepara la propuesta; aparecerá aquí sola en un par de minutos.' : 'El asistente usa Claude Code de tu Mac. En cuanto el Mac esté encendido y con el trabajador en marcha, responderá.'}
+        <Notice tone={worker?.online ? 'info' : 'warn'} title={worker?.online ? 'El asistente está trabajando' : 'Esperando a un trabajador con Claude Code'} className="mb-4">
+          {worker?.online ? 'Lee los documentos y prepara la propuesta; aparecerá aquí sola en un par de minutos.' : 'El asistente usa Claude Code en uno de tus equipos. En cuanto su trabajador esté en marcha, responderá.'}
           <AutoRefresh />
         </Notice>
       )}
-      {isRemote() && !pending.length && mac && !mac.online && (
-        <Notice tone="warn" title="Tu Mac no está conectado" className="mb-4">Puedes escribir igualmente: el mensaje queda en cola y el asistente responde cuando el Mac se conecte.</Notice>
+      {isRemote() && !pending.length && !worker?.online && (
+        <Notice tone="warn" title="Ningún trabajador con Claude Code está conectado" className="mb-4">Puedes escribir igualmente: el mensaje queda en cola y el asistente responde cuando se conecte.</Notice>
       )}
       <AssistantForm quoteId={quoteId} first={messages.length === 0} />
     </Card>

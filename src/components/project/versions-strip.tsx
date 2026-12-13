@@ -16,7 +16,7 @@ export function VersionsStrip({ local, code, staging, production }: Props) {
   const behind = (v: string | null) => (v && code.version ? (compareVersions(v, code.version) ?? 0) < 0 : false)
   const ahead = (v: string | null) => (v && code.version ? (compareVersions(v, code.version) ?? 0) > 0 : false)
   const tiles = [
-    { label: 'Local', version: local.version, sub: local.branch ? `carpeta en ${local.branch}` : 'carpeta del Mac', note: behind(local.version) ? `por detrás de ${code.branch ?? 'la rama de integración'}` : null },
+    { label: 'Local', version: local.version, sub: local.branch ? `carpeta en ${local.branch}` : 'carpeta de desarrollo', note: behind(local.version) ? `por detrás de ${code.branch ?? 'la rama de integración'}` : null },
     { label: code.branch ?? 'Código', version: code.version, sub: 'rama de integración', note: null },
     ...(staging ? [{ label: 'Pruebas', version: staging, sub: 'servicio de pruebas', note: behind(staging) ? 'pendiente de desplegar' : null }] : []),
     { label: 'Producción', version: production, sub: production ? 'leída de la web o del contenedor' : 'sin leer: publícala en /api/version o pon su ruta en Entornos', note: behind(production) ? 'pendiente de desplegar' : ahead(production) ? 'va por delante del código' : null },

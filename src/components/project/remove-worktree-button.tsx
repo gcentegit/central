@@ -12,10 +12,10 @@ export function RemoveWorktreeButton({ id, path, branch }: { id: string; path: s
       open={open}
       onOpenChange={setOpen}
       title="Borrar este worktree"
-      description={<>Se borra la carpeta <code className="break-all">{path}</code> de este Mac con <code>git worktree remove</code>. Si tuviera cambios, git no la borra.</>}
+      description={<>Se borra la carpeta <code className="break-all">{path}</code> con <code>git worktree remove</code>. Si tuviera cambios, git no la borra.</>}
       trigger={<Button variant="danger-ghost" size="sm">Borrar</Button>}
     >
-      <ActionForm action={removeWorktreeAction} success="Worktree borrado (o pedido al Mac)" onSuccess={() => setOpen(false)} className="grid gap-4 text-left">
+      <ActionForm action={removeWorktreeAction} success="Worktree borrado (o pedido al trabajador)" onSuccess={() => setOpen(false)} className="grid gap-4 text-left">
         <input type="hidden" name="id" value={id} />
         {branch && <>
           <Checkbox name="local_branch" defaultChecked label={<>Borrar también la rama local <strong>{branch}</strong></>}

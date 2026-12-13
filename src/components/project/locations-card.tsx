@@ -38,7 +38,7 @@ export function LocationsCard({ projectId, locations }: { projectId: string; loc
         <div className="mb-5 flex flex-col gap-3">
           {orphans.length > 0 && (
             <Notice tone="warn" title={`${orphans.length} ${orphans.length === 1 ? 'worktree huérfano' : 'worktrees huérfanos'}`}
-              action={main && <ActionForm action={pruneWorktreesAction} success="Huérfanos limpiados (o pedido al Mac)"><input type="hidden" name="projectId" value={projectId} /><SubmitButton variant="secondary" pendingText="Limpiando…">Limpiar</SubmitButton></ActionForm>}>
+              action={main && <ActionForm action={pruneWorktreesAction} success="Huérfanos limpiados (o pedido al trabajador)"><input type="hidden" name="projectId" value={projectId} /><SubmitButton variant="secondary" pendingText="Limpiando…">Limpiar</SubmitButton></ActionForm>}>
               Git los sigue apuntando pero la carpeta ya no existe. «Limpiar» quita esas referencias (<code className="rounded bg-panel px-1.5 py-0.5 font-mono text-sm">git worktree prune</code>); no toca ramas ni código.
             </Notice>
           )}

@@ -1,6 +1,6 @@
 /**
  * Auditoría de dependencias de una carpeta con osv-scanner (lee los lockfiles de npm/bun, composer, pip, go, cargo, pub…).
- * Sin dependencias de Next: la usan el script del Mac y el trabajador. Nunca abre .env ni ejecuta código del proyecto.
+ * Sin dependencias de Next: la usan el script local y el trabajador. Nunca abre .env ni ejecuta código del proyecto.
  */
 import { spawn } from 'node:child_process'
 
@@ -34,7 +34,7 @@ type OsvPackage = {
 }
 type OsvOutput = { results?: { source?: { path?: string }; packages?: OsvPackage[] }[] }
 
-const BIN = process.env.OSV_SCANNER_BIN ?? 'osv-scanner'
+export const OSV_BIN = process.env.OSV_SCANNER_BIN ?? 'osv-scanner'
 const TIMEOUT_MS = 5 * 60_000
 
 /** Compara versiones por sus números (1.10.3 > 1.9.0); lo que no es número se ignora. */
@@ -99,10 +99,18 @@ export function parseOsv(out: OsvOutput, dir = ''): Finding[] {
 }
 
 /** Ejecuta osv-scanner sobre una carpeta. Código 1 = hay vulnerabilidades; 128 = no hay lockfiles (sin avisos). */
-export function auditDir(dir: string): Promise<Finding[]> {
+export async function auditDir(dir: string): Promise<Finding[]> {
+  try { return await runOsv(dir) } catch (e) {
+    // se para si hay un .gitignore en una carpeta cerrada a este usuario: se repite sin leerlos
+    if (/\.gitignore: permission denied/i.test((e as Error).message)) return runOsv(dir, ['--no-ignore'])
+    throw e
+  }
+}
+
+function runOsv(dir: string, extra: string[] = []): Promise<Finding[]> {
   return new Promise((resolve, reject) => {
     // sin carpetas ocultas (.claude/worktrees, .git…) ni node_modules: solo los lockfiles del propio proyecto
-    const child = spawn(BIN, ['scan', 'source', '--format', 'json', '--recursive', '--x-exclude', 'r:(^|/)(\\.[^/]+|node_modules)$', dir], { stdio: ['ignore', 'pipe', 'pipe'] })
+    const child = spawn(OSV_BIN, ['scan', 'source', '--format', 'json', '--recursive', ...extra, '--x-exclude', 'r:(^|/)(\\.[^/]+|node_modules)$', dir], { stdio: ['ignore', 'pipe', 'pipe'] })
     let out = ''
     let err = ''
     const timer = setTimeout(() => child.kill('SIGTERM'), TIMEOUT_MS)
@@ -110,7 +118,7 @@ export function auditDir(dir: string): Promise<Finding[]> {
     child.stderr.on('data', (d) => { err += d })
     child.on('error', (e) => {
       clearTimeout(timer)
-      reject(new Error((e as NodeJS.ErrnoException).code === 'ENOENT' ? 'Falta osv-scanner en el Mac: brew install osv-scanner' : e.message))
+      reject(new Error((e as NodeJS.ErrnoException).code === 'ENOENT' ? 'Falta osv-scanner en el equipo que revisa las dependencias' : e.message))
     })
     child.on('close', (code) => {
       clearTimeout(timer)

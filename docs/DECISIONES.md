@@ -103,3 +103,6 @@ Cada escritura queda en `ApiChange` con la app, la entidad y solo los nombres de
 18/11/2026: sin valores ni textos de notas, para no retener datos personales); la web y el MCP no se registran ahí.
 La lógica vive en `src/lib/api/mutations/` y la usan también las Server Actions (alta y datos de clientes, notas,
 campos de una fase) y `update_phase` del MCP, con la misma validación y el mismo comportamiento que antes.
+
+## 2026-12-13 · El trabajador de Linux solo lee
+En el VPS de desarrollo el trabajador corre con un usuario propio y aislado (systemd), no con el dueño de las carpetas, que tiene sudo y docker: si alguien controlara Central o el trabajador, por esta vía no podría cambiar código ni llegar a las claves de ese usuario. A cambio no hace `git fetch` ni borra worktrees; Central solo entrega a cada trabajador lo que dice saber hacer. Llega al LXC por Tailscale, a través del nodo que publica la red de casa, sin instalar nada en el LXC.

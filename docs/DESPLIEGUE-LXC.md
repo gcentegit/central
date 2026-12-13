@@ -74,7 +74,21 @@ hay que volver a instalar infobar en cada servidor. Para retirar el acceso, quit
 Cada día, y al arrancar, `tareas` copia cifradas las variables de los contenedores enlazados a proyectos. El resultado
 se ve con `docker compose -f docker-compose.lxc.yml logs tareas | grep variables`.
 
-## 6. Actualizar
+## 6. Instalar el trabajador en el VPS de desarrollo
+
+Escanea las carpetas de proyectos y revisa sus dependencias. Solo lee y solo salen conexiones hacia Central.
+
+1. El VPS tiene que llegar a Central por Tailscale: o un nodo de tu red publica la red local (subnet router) y el VPS
+   acepta rutas (`sudo tailscale set --accept-routes`), o instalas Tailscale en el LXC. Se comprueba desde el VPS:
+   `curl -s -o /dev/null -w '%{http_code}\n' http://<ip-del-lxc>:3099/login` tiene que decir `200`.
+2. En el LXC, copia el token: `grep CENTRAL_WORKER_TOKEN /opt/central/.env`.
+3. En el VPS, desde una copia de este repositorio con `bun install` hecho:
+   `sudo scripts/trabajador-linux.sh instalar`. Pregunta la dirección de Central, el token y las carpetas.
+
+Tiene que terminar con «conectado con Central», y en Ajustes › Trabajadores sale «Conectado». Los proyectos aparecen en
+un minuto. Para actualizarlo, `git pull`, `bun install` y repetir `instalar`; `estado` y `quitar` hacen lo que dicen.
+
+## 7. Actualizar
 
 ```bash
 cd /opt/central && git pull && docker compose -f docker-compose.lxc.yml up -d --build

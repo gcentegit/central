@@ -112,7 +112,7 @@ export async function importLocalEnvFile(form: FormData) {
   await requireSession()
   const { projectId, name, environment } = z.object({ projectId: z.string(), name: z.string().regex(/^\.env(\.[A-Za-z0-9_.-]+)?$/), environment: Env }).parse(Object.fromEntries(form))
   const main = await prisma.projectLocation.findFirst({ where: { projectId, kind: 'MAIN', missing: false }, select: { path: true } })
-  if (!main) return { error: 'El proyecto no tiene carpeta principal en este Mac' }
+  if (!main) return { error: 'El proyecto no tiene carpeta principal en este equipo' }
   const file = path.join(main.path, name)
   if (path.dirname(file) !== path.resolve(main.path)) return { error: 'Fichero no válido' }
   const content = await readFile(file, 'utf8').catch(() => null)

@@ -50,10 +50,10 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
       <div className="flex flex-col gap-6">
         <Card
           title="Escaneo y tareas automáticas"
-          note="El escaneo lee las carpetas de este Mac; por eso se lanza desde aquí o con una tarea del Mac, no desde el servidor."
-          action={roots.some((r) => fs.existsSync(r.path)) && <ActionForm action={scanNow} success="Escaneo terminado"><SubmitButton pendingText="Escaneando… (unos 30 s)"><FolderSearch className="size-5" aria-hidden />Escanear ahora</SubmitButton></ActionForm>}
+          note={isRemote() ? 'El escaneo lo hacen los trabajadores en los equipos que tienen las carpetas: cada hora, o cuando lo pidas aquí.' : 'El escaneo lee las carpetas de este equipo; por eso se lanza desde aquí o con una tarea programada, no desde el servidor.'}
+          action={(isRemote() || roots.some((r) => fs.existsSync(r.path))) && <ActionForm action={scanNow} success={isRemote() ? 'Escaneo pedido: en un minuto verás los proyectos' : 'Escaneo terminado'}><SubmitButton pendingText={isRemote() ? 'Pidiendo…' : 'Escaneando… (unos 30 s)'}><FolderSearch className="size-5" aria-hidden />Escanear ahora</SubmitButton></ActionForm>}
         >
-          {roots.length === 0 ? <Empty title="Sin carpetas raíz">Escanea una carpeta con <code className="font-mono">bun run scan /ruta</code> y quedará guardada aquí.</Empty> : (
+          {roots.length === 0 ? <Empty title="Sin carpetas raíz">{isRemote() ? 'Aparecerán cuando un trabajador haga su primer escaneo.' : <>Escanea una carpeta con <code className="font-mono">bun run scan /ruta</code> y quedará guardada aquí.</>}</Empty> : (
             <Table head={['Carpeta raíz', 'Proyectos', 'Último escaneo', '']}>
               {roots.map((r) => (
                 <tr key={r.id}>
@@ -67,7 +67,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
               ))}
             </Table>
           )}
-          {isRemote() ? <p className="mt-4 text-sm text-muted">En producción las carpetas las elige el Mac (ver «Trabajador del Mac»).</p> : <AddRootForm />}
+          {isRemote() ? <p className="mt-4 text-sm text-muted">Las carpetas se eligen en cada trabajador (ver «Trabajadores»).</p> : <AddRootForm />}
           {/* las tareas programadas del Mac solo existen con Central en el Mac; en producción corren en el servidor */}
           {!isRemote() && <>
           <div className="mt-6 grid gap-3 md:grid-cols-2">

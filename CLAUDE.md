@@ -45,6 +45,7 @@ bun run mcp
 bun run produccion:variables   # variables de producción al portapapeles para Dokploy (sin mostrarlas)
 bun run produccion:subir       # datos trabajados en el Mac a producción (sin borrar ni tocar presupuestos; -- --prueba cuenta)
 bun run trabajador:instalar    # trabajador del Mac en launchd (con Central en producción; también :quitar y :estado)
+sudo scripts/trabajador-linux.sh instalar   # trabajador en un servidor Linux con systemd (también configurar, quitar y estado)
 ```
 
 ## Estructura

@@ -1,21 +1,19 @@
 /**
- * Cola de trabajos para el trabajador del Mac. Con Central en producción (`CENTRAL_RUNTIME=production`), lo que necesita
- * el Mac se encola aquí; el trabajador pregunta (solo salen conexiones del Mac), lo hace y devuelve el resultado.
- * En el Mac (modo local) no se usa: todo se ejecuta directamente.
+ * Cola de trabajos para los trabajadores (scripts/trabajador.ts). Con Central en producción (`CENTRAL_RUNTIME=production`),
+ * lo que necesita las carpetas de los proyectos se encola aquí; cada trabajador pregunta (solo salen conexiones de su
+ * equipo), recoge lo que sabe hacer y devuelve el resultado. En modo local no se usa: todo se ejecuta directamente.
  */
 import { timingSafeEqual } from 'node:crypto'
 import type { Prisma } from '@/generated/prisma/client'
 import { prisma } from './prisma'
-
-/** Tipos de trabajo que el trabajador sabe hacer; ningún otro se acepta. */
-export const JOB_TYPES = ['assistant', 'scan', 'folders', 'local-status', 'env-file', 'audit', 'worktree'] as const
-export type JobType = (typeof JOB_TYPES)[number]
+import { insideRoots, JOB_TYPES, pickWorker, type JobType } from './worker-routing'
 
 export const isRemote = () => process.env.CENTRAL_RUNTIME === 'production'
 const ONLINE_MS = 60_000
 const STALE_MS = 15 * 60_000
 const SCAN_EVERY_MS = 60 * 60_000
 const AUDIT_EVERY_MS = 24 * 60 * 60_000
+const FORGET_MS = 30 * 24 * 60 * 60_000
 
 /** Las fechas viajan como texto en el JSON del trabajador: se vuelven a convertir en fechas al importar. */
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/
@@ -26,12 +24,28 @@ export function revive(v: unknown): unknown {
   return v
 }
 
-/** Pide un escaneo al Mac con las carpetas que Central conoce, para que diga cuáles siguen existiendo. */
+/** Trabajadores conocidos, con los conectados (han dado señales en el último minuto) primero. */
+export async function listWorkers() {
+  const beats = await prisma.workerBeat.findMany({ orderBy: { id: 'asc' } })
+  return beats.map((b) => ({ ...b, online: Date.now() - b.lastSeenAt.getTime() < ONLINE_MS })).sort((a, b) => Number(b.online) - Number(a.online))
+}
+
+/** Trabajador al que le toca un trabajo (ver worker-routing.ts), o null si ninguno puede hacerlo. */
+export const workerFor = async (type: JobType, path?: string) => pickWorker(await listWorkers(), type, path)
+
+/** Pide un escaneo a un trabajador con las carpetas suyas que Central conoce, para que diga cuáles siguen existiendo. */
+async function enqueueScanFor(w: { id: string; roots: string[] }, fetch: 'none' | 'active' | 'all') {
+  const busy = await prisma.workerJob.count({ where: { type: 'scan', worker: w.id, status: { in: ['pending', 'running'] } } })
+  if (busy) return
+  const known = (await prisma.projectLocation.findMany({ select: { path: true } })).map((l) => l.path).filter((p) => insideRoots(p, w.roots))
+  await enqueue('scan', { fetch, known }, w.id)
+}
+
+/** Pide un escaneo a cada trabajador que sabe escanear. Devuelve cuántos hay. */
 export async function enqueueScan(fetch: 'none' | 'active' | 'all' = 'active') {
-  const busy = await prisma.workerJob.count({ where: { type: 'scan', status: { in: ['pending', 'running'] } } })
-  if (busy) return null
-  const known = (await prisma.projectLocation.findMany({ select: { path: true } })).map((l) => l.path)
-  return enqueue('scan', { fetch, known })
+  const able = (await listWorkers()).filter((w) => w.jobs.includes('scan'))
+  for (const w of able) await enqueueScanFor(w, fetch)
+  return able.length
 }
 
 export function workerAuthorized(req: Request) {
@@ -40,14 +54,9 @@ export function workerAuthorized(req: Request) {
   return token.length >= 32 && got.length === token.length && timingSafeEqual(Buffer.from(got), Buffer.from(token))
 }
 
-export async function enqueue(type: JobType, payload: Prisma.InputJsonValue) {
-  return prisma.workerJob.create({ data: { type, payload } })
-}
-
-/** ¿Ha dado señales el Mac en el último minuto? */
-export async function macOnline() {
-  const b = await prisma.workerBeat.findUnique({ where: { id: 'mac' } })
-  return { online: !!b && Date.now() - b.lastSeenAt.getTime() < ONLINE_MS, lastSeenAt: b?.lastSeenAt ?? null, hostname: b?.hostname ?? null, roots: b?.roots ?? [] }
+/** `worker`: solo para ese trabajador; sin él, lo recoge cualquiera que sepa hacerlo. */
+export async function enqueue(type: JobType, payload: Prisma.InputJsonValue, worker?: string) {
+  return prisma.workerJob.create({ data: { type, payload, worker } })
 }
 
 /** Trabajos pendientes de un tipo cuyo `payload[key]` vale `value` (p. ej. los del asistente de un presupuesto). */
@@ -55,22 +64,37 @@ export function pendingFor(type: JobType, key: string, value: string) {
   return prisma.workerJob.findMany({ where: { type, status: { in: ['pending', 'running'] }, payload: { path: [key], equals: value } }, orderBy: { createdAt: 'asc' } })
 }
 
-/** Latido del trabajador: apunta que está vivo, da por fallidos los trabajos colgados y le entrega los pendientes. */
-export async function beatAndClaim(info: { hostname?: string; version?: string; roots?: string[] }, limit = 3) {
+type Beat = { name: string; hostname?: string; version?: string; roots: string[]; jobs: string[] }
+
+/** Olvida a los trabajadores que llevan un mes sin aparecer y cierra lo que esperaba por ellos. */
+async function forgetOld(now: Date) {
+  const old = (await prisma.workerBeat.findMany({ where: { lastSeenAt: { lt: new Date(now.getTime() - FORGET_MS) } }, select: { id: true } })).map((w) => w.id)
+  if (!old.length) return
+  const waiting = await prisma.workerJob.findMany({ where: { status: 'pending', worker: { in: old } }, select: { id: true } })
+  for (const j of waiting) await finishJob(j.id, { error: 'Su trabajador ya no existe' })
+  await prisma.workerBeat.deleteMany({ where: { id: { in: old } } })
+}
+
+/** Latido de un trabajador: apunta que está vivo, da por fallidos los trabajos colgados y le entrega los que sabe hacer. */
+export async function beatAndClaim({ name, ...info }: Beat, limit = 3) {
   const now = new Date()
-  await prisma.workerBeat.upsert({ where: { id: 'mac' }, update: { lastSeenAt: now, ...info }, create: { id: 'mac', lastSeenAt: now, ...info } })
+  const me = await prisma.workerBeat.upsert({ where: { id: name }, update: { lastSeenAt: now, ...info }, create: { id: name, lastSeenAt: now, ...info } })
   const stale = await prisma.workerJob.findMany({ where: { status: 'running', startedAt: { lt: new Date(now.getTime() - STALE_MS) } }, select: { id: true } })
-  for (const j of stale) await finishJob(j.id, { error: 'El Mac no ha terminado el trabajo a tiempo' })
-  // escaneo cada hora mientras el Mac esté conectado (lo que antes hacía la tarea horaria del Mac)
-  const lastScan = await prisma.workerJob.findFirst({ where: { type: 'scan' }, orderBy: { createdAt: 'desc' }, select: { createdAt: true } })
-  if (!lastScan || now.getTime() - lastScan.createdAt.getTime() > SCAN_EVERY_MS) await enqueueScan('active')
-  // auditoría de dependencias de los proyectos en producción una vez al día
-  const lastAudit = await prisma.workerJob.findFirst({ where: { type: 'audit' }, orderBy: { createdAt: 'desc' }, select: { createdAt: true } })
-  if (!lastAudit || now.getTime() - lastAudit.createdAt.getTime() > AUDIT_EVERY_MS) {
+  for (const j of stale) await finishJob(j.id, { error: 'El trabajador no ha terminado el trabajo a tiempo' })
+  await forgetOld(now)
+  const last = async (type: JobType) => (await prisma.workerJob.findFirst({ where: { type, worker: me.id }, orderBy: { createdAt: 'desc' }, select: { createdAt: true } }))?.createdAt.getTime() ?? 0
+  // escaneo cada hora mientras esté conectado
+  if (me.jobs.includes('scan') && now.getTime() - (await last('scan')) > SCAN_EVERY_MS) await enqueueScanFor(me, 'active')
+  // dependencias de los proyectos en producción que tiene en sus carpetas, una vez al día
+  if (me.jobs.includes('audit') && now.getTime() - (await last('audit')) > AUDIT_EVERY_MS) {
     const { auditTargets } = await import('./audit-import')
-    await enqueue('audit', { targets: (await auditTargets()).map(({ projectId, path }) => ({ projectId, path })) })
+    const targets = (await auditTargets()).filter((t) => insideRoots(t.path, me.roots)).map(({ projectId, path }) => ({ projectId, path }))
+    await enqueue('audit', { targets }, me.id)
   }
-  const pending = await prisma.workerJob.findMany({ where: { status: 'pending' }, orderBy: { createdAt: 'asc' }, take: limit })
+  const pending = await prisma.workerJob.findMany({
+    where: { status: 'pending', type: { in: me.jobs }, OR: [{ worker: me.id }, { worker: null }] },
+    orderBy: { createdAt: 'asc' }, take: limit,
+  })
   const claimed = []
   for (const j of pending) {
     // solo uno se lo queda aunque haya dos trabajadores a la vez

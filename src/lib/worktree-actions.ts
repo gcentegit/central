@@ -5,15 +5,17 @@ import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { prisma } from './prisma'
 import { requireSession } from './session'
-import { enqueue, isRemote, macOnline } from './worker'
+import { enqueue, isRemote, workerFor } from './worker'
 import { worktreeOp } from './worktrees'
 
 const mainPath = async (projectId: string) =>
   (await prisma.projectLocation.findFirst({ where: { projectId, kind: 'MAIN', missing: false }, select: { path: true } }))?.path ?? null
 
-async function remote(payload: Record<string, string | boolean>) {
-  if (!(await macOnline()).online) return { error: 'El Mac no está conectado: enciende el trabajador (bun run trabajador:instalar) y vuelve a intentarlo.' }
-  await enqueue('worktree', payload)
+async function remote(payload: Record<string, string | boolean> & { repo: string }) {
+  const w = await workerFor('worktree', payload.repo)
+  if (!w) return { error: 'El trabajador de esa carpeta solo puede leerla: hazlo tú en ese equipo con git worktree.' }
+  if (!w.online) return { error: `El trabajador «${w.id}» no está conectado: enciéndelo y vuelve a intentarlo.` }
+  await enqueue('worktree', payload, w.id)
 }
 
 /** Borra un worktree fusionado y sin cambios (git se niega si los tiene). */

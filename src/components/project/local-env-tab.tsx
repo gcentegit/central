@@ -8,9 +8,9 @@ import { isRemote } from '@/lib/worker'
 
 type Props = { projectId: string; path: string | null; localUrl: string | null; composeProject: string | null; compose: ComposeService[]; envFiles: EnvFile[]; secretsByEnv: Record<string, number> }
 
-/** Pestaña Local: cómo se lanza el proyecto en este Mac. */
+/** Pestaña Local: cómo se lanza el proyecto en el equipo de desarrollo. */
 export async function LocalEnvTab({ projectId, path, localUrl, composeProject, compose, envFiles, secretsByEnv }: Props) {
-  // en producción no hay Docker ni carpetas del Mac: se ve lo que trajo el último escaneo, sin estado en vivo
+  // en producción no hay Docker ni carpetas de desarrollo: se ve lo que trajo el último escaneo, sin estado en vivo
   const remote = isRemote()
   const [containers, up] = remote ? [undefined, null] : await Promise.all([localContainers(composeProject), localUrlUp(localUrl)])
   const running = (service: string) => containers?.find((c) => c.service === service)
@@ -28,8 +28,8 @@ export async function LocalEnvTab({ projectId, path, localUrl, composeProject, c
         <h3 className="mb-2 text-lg font-semibold">Docker Compose</h3>
         {compose.length === 0 ? <p className="text-muted">Sin docker-compose en la carpeta.</p> : (
           <>
-            {containers === null && <p className="mb-2 text-sm text-muted">Docker no responde en este Mac: no se puede ver qué está en marcha.</p>}
-            {remote && <p className="mb-2 text-sm text-muted">Qué está en marcha solo se ve con Central abierto en el Mac.</p>}
+            {containers === null && <p className="mb-2 text-sm text-muted">Docker no responde en este equipo: no se puede ver qué está en marcha.</p>}
+            {remote && <p className="mb-2 text-sm text-muted">Qué está en marcha solo se ve con Central abierto en el equipo que tiene la carpeta.</p>}
             <Table head={['Servicio', 'Imagen', 'Puertos', 'Ahora']}>
               {compose.map((s) => {
                 const c = running(s.name)
