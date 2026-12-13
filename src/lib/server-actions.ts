@@ -76,7 +76,7 @@ export async function updateServerField(form: FormData) {
   // cambiar cómo se conecta obliga a leer de nuevo
   const reconnect = field === 'host' || field === 'sshPort'
   await prisma.server.update({ where: { id }, data: { [field]: r.data, ...(reconnect ? { nextAt: null, pausedUntil: null } : {}) } })
-  if (reconnect || field === 'allowMail' || field === 'knownIps') await runServers({ force: true, ids: [id] })
+  if (reconnect || field === 'allowMail' || field === 'knownIps') await runServers({ force: true, fixed: reconnect, ids: [id] })
   refresh()
 }
 
@@ -90,7 +90,6 @@ export async function deleteServer(form: FormData) {
 export async function readServerNow(form: FormData) {
   await requireSession()
   const id = z.string().min(1).parse(form.get('id'))
-  await prisma.server.update({ where: { id }, data: { pausedUntil: null } })
   const [r] = await runServers({ force: true, ids: [id] })
   refresh()
   if (r && !r.ok) return { error: `No se pudo leer: ${r.detail}` }
@@ -147,8 +146,9 @@ export async function installServerAction(form: FormData) {
   const r = await installInfobar({ host: s.host, port: s.sshPort, user, password: password || undefined, privateKey: privateKey || undefined })
   if (!r.ok) return { error: r.log.slice(-400) }
   await prisma.server.update({ where: { id }, data: { adminUser: user, pausedUntil: null, nextAt: null } })
-  await runServers({ force: true, ids: [id] })
+  const [read] = await runServers({ force: true, fixed: true, ids: [id] })
   refresh()
+  if (read && !read.ok) return { error: `infobar está instalado, pero Central no puede leer el servidor: ${read.detail}` }
 }
 
 /** Clave pública de administrador de Central, para pegarla en el panel del proveedor. */

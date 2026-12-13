@@ -1,6 +1,6 @@
 /**
- * Ciclo de lectura: cada servidor se lee cuando le toca (5 min normal, 1 min en incidencia; 30 min de pausa tras un
- * rechazo de clave, autenticación o huella), se interpreta y se guarda. Un fallo deja el servidor en rojo con el
+ * Ciclo de lectura: cada servidor se lee cuando le toca (5 min normal, 1 min en incidencia; con pausa tras un
+ * rechazo de clave, autenticación o huella, ver retry.ts), se interpreta y se guarda. Un fallo deja el servidor en rojo con el
  * motivo y conserva la última lectura buena.
  */
 import type { Prisma, Server } from '../../generated/prisma/client'
@@ -10,12 +10,12 @@ import { assignServersByDomain, matchContainers, sortDomains } from './match'
 import { interpret } from './parse'
 import { refreshServiceVersion, versionFromImage } from '../deploy-version'
 import { syncKnownHosts } from './register'
+import { manualWaitMin, pauseAfterReject } from './retry'
 import { roleOf } from './role'
 import { runCollect } from './ssh'
 import type { Snapshot } from './snapshot'
 import { cards, checks, checksSummary, levels, type Level, type Web } from './status'
 
-const PAUSE_AFTER_REJECT_MS = 30 * 60_000
 const PARALLEL = 4
 const DAY = 86_400_000
 
@@ -43,7 +43,7 @@ export async function readServer(server: Server) {
       data: {
         status: 'red', liveStatus: 'red', error: res.error, lastAttemptAt: now,
         nextAt: new Date(now.getTime() + server.incidentSec * 1000),
-        pausedUntil: res.rejected ? new Date(now.getTime() + PAUSE_AFTER_REJECT_MS) : null,
+        pausedUntil: res.rejected ? pauseAfterReject(res.error, now) : null,
       },
     })
     await prisma.serverSample.create({ data: { serverId: server.id, at: now, status: 'red' } })
@@ -183,18 +183,26 @@ async function prune() {
   await prisma.deployment.deleteMany({ where: { at: { lt: new Date(now - 365 * DAY) } } })
 }
 
-/** Lee los servidores a los que les toca (o todos con `force`), de 4 en 4. */
-export async function runServers(opts: { force?: boolean; ids?: string[] } = {}) {
+/**
+ * Lee los servidores a los que les toca (o todos con `force`), de 4 en 4. Los que acaban de rechazar a Central esperan
+ * aunque se fuerce, salvo con `fixed`: se acaba de cambiar lo que lo impedía (instalación, host o puerto).
+ */
+export async function runServers(opts: { force?: boolean; fixed?: boolean; ids?: string[] } = {}) {
   const now = new Date()
   const soon = new Date(now.getTime() + 5000)
-  const servers = await prisma.server.findMany({
+  const due = await prisma.server.findMany({
     where: {
       ...(opts.ids ? { id: { in: opts.ids } } : {}),
       ...(opts.force ? {} : { AND: [{ OR: [{ nextAt: null }, { nextAt: { lte: soon } }] }, { OR: [{ pausedUntil: null }, { pausedUntil: { lte: now } }] }] }),
     },
   })
-  await syncKnownHosts(servers)
   const results: { name: string; ok: boolean; detail: string }[] = []
+  const servers = due.filter((s) => {
+    const wait = opts.fixed ? 0 : manualWaitMin(s, now)
+    if (wait) results.push({ name: s.name, ok: false, detail: `acaba de rechazar a Central; espera ${wait} min para que su fail2ban no bloquee tu IP` })
+    return !wait
+  })
+  await syncKnownHosts(servers)
   for (let i = 0; i < servers.length; i += PARALLEL) {
     const batch = servers.slice(i, i + PARALLEL)
     const r = await Promise.all(batch.map((s) => readServer(s).catch((e: unknown) => ({ ok: false as const, error: e instanceof Error ? e.message : 'error' }))))

@@ -22,7 +22,7 @@ export type SshResult = { ok: true; out: string } | { ok: false; error: string; 
 
 export const expandHome = (p: string) => (p.startsWith('~/') ? `${homedir()}${p.slice(1)}` : p)
 
-/** Motivo legible del fallo, en el mismo orden que CostGuard. `rejected` = no reintentar en 30 min. */
+/** Motivo legible del fallo, en el mismo orden que CostGuard. `rejected` = no reintentar enseguida (retry.ts). */
 export function classifySshError(stderr: string, code: number | null): { error: string; rejected: boolean } {
   const e = stderr.toLowerCase()
   if (/host key verification failed|no matching host key|host key for/.test(e)) return { error: 'clave de host no confiada', rejected: true }

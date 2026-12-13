@@ -63,6 +63,8 @@ En **Servidores › Dar de alta**, con cada VPS:
    copiarla al final de `~/.ssh/authorized_keys` del usuario administrador e instalar con la contraseña vacía.
    También puedes escribir la contraseña o pegar una clave privada, pero Central va por HTTP en tu red local y ese
    dato viaja sin cifrar entre tu navegador y el LXC.
+   Si el SSH del VPS limita quién entra (`AllowUsers`, `AllowGroups`…), Central no instala nada y te dice qué línea
+   cambiar para permitir `infobar`.
 
 Las claves SSH se crean solas la primera vez y viven en el volumen `central-ssh`. La de administración
 (`central_admin_ed25519`) abre los VPS como administrador: quien entre en el LXC entra en ellos. Si borras el volumen,

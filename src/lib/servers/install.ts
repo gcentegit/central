@@ -12,6 +12,7 @@ import { execFile, spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
+import { isIP } from 'node:net'
 import { homedir } from 'node:os'
 import path from 'node:path'
 import { promisify } from 'node:util'
@@ -142,10 +143,14 @@ export async function installInfobar({ host, port, user, password, privateKey }:
     const dir = (await exec('mktemp -d /tmp/infobar-alta.XXXXXX')).out.trim()
     if (!/^\/tmp\/infobar-alta\.[A-Za-z0-9]{6}$/.test(dir)) return { ok: false, log: 'No se pudo crear la carpeta temporal en el servidor' }
     for (const [f, body] of scripts) await exec(`cat > ${dir}/${f}`, body)
-    const install = `bash ${dir}/instalar-en-servidor.sh '${pub}'; rc=$?; rm -rf ${dir}; exit $rc`
+    // la IP con la que el servidor ve a Central: sudo no conserva SSH_CONNECTION
+    const from = (await exec('echo "$SSH_CONNECTION"')).out.trim().split(' ')[0]
+    const install = `bash ${dir}/instalar-en-servidor.sh '${pub}' ${isIP(from) ? from : ''}; rc=$?; rm -rf ${dir}; exit $rc`
     // con sudo, la contraseña va por stdin (-S), nunca en la orden
     const r = isRoot ? await exec(install) : await exec(`sudo -S -p '' sh -c "${install.replaceAll('"', '\\"').replaceAll('$', '\\$')}"`, `${password ?? ''}\n`)
     log = r.out.replace(/\[sudo\][^\n]*\n?/g, '').trim()
+    // sshd rechazaría a infobar: el script no ha tocado nada y explica qué cambiar
+    if (r.code === 3 && log.includes('NO INSTALADO: ')) return { ok: false, log: log.slice(log.indexOf('NO INSTALADO: ')).replace('NO INSTALADO: ', 'No se ha instalado nada. ') }
     if (r.code !== 0) return { ok: false, log: /incorrect password|sorry, try again|not in the sudoers/i.test(log) ? (password ? `sudo ha rechazado a ${user}: entra como root o usa un usuario con sudo.` : `${user} entra con la clave de Central, pero su sudo pide contraseña: escríbela y vuelve a pulsar «Instalar».`) : log || `La instalación terminó con el código ${r.code}` }
     // la clave de administración de Central queda autorizada para este usuario: así las próximas actualizaciones
     // y la copia diaria de variables entran sin contraseña. Sin duplicarla y con salto de línea final, para no

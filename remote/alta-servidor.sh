@@ -271,7 +271,9 @@ esac
 REMOTO=""                                         # la propia orden borra su carpeta
 if [ "$RC" -ne 0 ]; then
   echo ""
-  if [ "$RC" = 255 ]; then
+  if [ "$RC" = 3 ]; then
+    echo "No se ha instalado nada: cambia en el servidor lo que dice el mensaje de arriba y repite."
+  elif [ "$RC" = 255 ]; then
     echo "Se cortó la conexión durante la instalación. Repite el script (es idempotente)."
   else
     echo "La instalación no terminó bien (código $RC). Si sudo rechazó tu contraseña o dice «not in the sudoers file»,"

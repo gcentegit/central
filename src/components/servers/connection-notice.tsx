@@ -34,5 +34,5 @@ export async function ConnectionNotice({ server: s }: { server: Server }) {
       </Notice>
     )
   }
-  return <Notice tone="bad" title={`No se puede leer: ${s.error}`} className="mb-6">Revisa que el servidor esté encendido y que el puerto {s.sshPort} sea accesible desde Central.{paused}{last}</Notice>
+  return <Notice tone="bad" title={`No se puede leer: ${s.error}`} className="mb-6">Revisa que el servidor esté encendido y que el puerto {s.sshPort} sea accesible desde Central.{s.error === 'red' && <> Si tú tampoco puedes entrar por SSH, puede que fail2ban haya bloqueado tu IP: desde la consola de tu proveedor, <code>sudo fail2ban-client status sshd</code> lo dice.</>}{paused}{last}</Notice>
 }

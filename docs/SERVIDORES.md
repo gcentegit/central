@@ -55,6 +55,7 @@ Tres piezas:
 - Lo que necesita root (servicios de Docker/Swarm, contenedores, fail2ban, configuración efectiva de sshd, cortafuegos) lo lee `recoger-root.sh`, único programa permitido con `sudo` y sin argumentos.
 - Desde fuera (desde Central) se miden además las webs y **qué puertos se alcanzan de verdad desde Internet**, porque desde dentro no se ve el cortafuegos del proveedor.
 - Ritmo: cada 5 min; si un servidor está en ámbar o rojo pasa a **modo incidencia** y se revisa cada minuto.
+- Si el servidor rechaza el usuario o la clave, las tareas no lo reintentan en 24 h y «Leer ahora» pide esperar 5 min: cada rechazo cuenta para su fail2ban, que bloquearía la IP de Central y la de quien comparta su salida a internet. Instalar infobar o cambiar el host o el puerto lo lee al momento (`src/lib/servers/retry.ts`).
 - Tiempo máximo por recogida: 20 s; lo que no llega completo se marca "sin dato", nunca como cero.
 
 ### Reutilizar lo de CostGuard
@@ -68,6 +69,8 @@ Alta: en **Servidores › Dar de alta** (nombre, host, puerto, proveedor, panel)
 La huella confirmada se guarda en la BD (`Server.hostKey`, la línea de `known_hosts`) y Central la repone en `~/.ssh/known_hosts` antes de cada lectura (`syncKnownHosts` en `register.ts`): así se recuperan aunque se pierda el fichero. Un servidor sin huella guardada toma la que el equipo ya confía.
 
 **Instalar infobar** se hace siempre desde Central, también cuando corre en un servidor: entra con su clave de administración si el servidor ya la acepta o, si no, con la contraseña o la clave privada escritas en la ventana (solo en memoria durante esa conexión). Al terminar, deja autorizada la clave de administración para las próximas veces. Las dos claves de Central (`infobar_ed25519`, solo lectura, y `central_admin_ed25519`, administración) se crean la primera vez en `~/.ssh`; con Docker, esa carpeta es el volumen `central-ssh`.
+
+Antes de tocar nada, la instalación comprueba si sshd dejaría entrar a `infobar` (`AllowUsers`, `AllowGroups`, `DenyUsers` y `DenyGroups`, con los bloques `Match` aplicados). Si no, no instala y dice qué línea cambiar y en qué fichero; Central no modifica la configuración de sshd.
 
 Nunca se copian claves privadas al repo ni a la BD: Central guarda la **ruta** de la clave, no la clave.
 
