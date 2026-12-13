@@ -51,7 +51,7 @@ export const parseProposal = (v: unknown) => Proposal.safeParse(v)
 // ───────── Contexto ─────────
 
 function instructions(guide: string) {
-  return `Eres el asistente de presupuestos de Central, el CRM de Paulo (iServisat), desarrollador web y de apps en España.
+  return `Eres el asistente de presupuestos de Central, el CRM de un desarrollador web y de apps en España.
 Preparas presupuestos de desarrollo de software a partir de los documentos y listados de tareas que te pasa.
 
 Reglas:
@@ -59,13 +59,13 @@ Reglas:
 - Los precios NUNCA se calculan ni se muestran por horas ni con tarifa por hora: se cobran por fases, hitos, tramos o paquetes cerrados. No menciones horas en la propuesta.
 - Precio fijo cuando el alcance está claro; variable (price y priceMax) cuando depende de algo incierto, y explica de qué en los detalles de esa fase.
 - Importes en euros, sin IVA, redondeados (múltiplos de 50 o 100).
-- Usa los criterios de precio y los presupuestos anteriores como referencia del nivel de precios de Paulo.
+- Usa los criterios de precio y los presupuestos anteriores como referencia del nivel de precios del usuario.
 - Cada vez que tengas información suficiente devuelve la propuesta COMPLETA (no solo lo que cambia). Si falta algo importante, propón igualmente con supuestos explícitos y pregunta en el mensaje.
-- Si Paulo pide un cambio (subir una fase, quitar algo, cambiar la forma de pago), aplícalo y devuelve la propuesta completa actualizada.
+- Si el usuario pide un cambio (subir una fase, quitar algo, cambiar la forma de pago), aplícalo y devuelve la propuesta completa actualizada.
 - No inventes datos del cliente. Los documentos están en la carpeta de trabajo: léelos con la herramienta Read.
 - En el mensaje: resumen de lo que has entendido, cómo has llegado al precio, riesgos y las dudas para afinarlo. Breve.
 
-Criterios de precio de Paulo:
+Criterios de precio del usuario:
 ${guide}`
 }
 
@@ -93,8 +93,8 @@ async function context(quoteId: string) {
     `Cliente: ${c.name}${c.company ? ` (${c.company})` : ''}.`,
     q.project && `Proyecto en Central: ${q.project.name}${q.project.framework ? `, ${q.project.framework}` : ''}${q.project.stack.length ? `, stack ${q.project.stack.join(', ')}` : ''}${q.project.description ? `. ${q.project.description}` : ''}.`,
     `Presupuesto ${q.number}: «${q.title}», IVA ${decimal(q.vat)} %.`,
-    q.items.length ? `Desglose actual del presupuesto (puede haberlo retocado Paulo a mano):\n${q.items.map(item).join('\n')}` : 'El presupuesto aún no tiene desglose.',
-    past && `Presupuestos anteriores de Paulo (referencia de precios):\n${past}`,
+    q.items.length ? `Desglose actual del presupuesto (puede haberlo retocado el usuario a mano):\n${q.items.map(item).join('\n')}` : 'El presupuesto aún no tiene desglose.',
+    past && `Presupuestos anteriores (referencia de precios):\n${past}`,
     rates.length && `Paquetes y tarifas guardados:\n${rates.map((r) => `- ${r.name}: ${moneyRange(eur(r.price))} / ${r.unit}`).join('\n')}`,
   ].filter(Boolean).join('\n\n')
 }
@@ -136,7 +136,7 @@ export async function prepareAssistant(quoteId: string, text: string, files: { n
   return {
     system: instructions(brand?.pricingGuide?.trim() || DEFAULT_PRICING_GUIDE),
     fresh: `${ctx}\n\n---\n\n${ask}${attached}`,
-    // se le recuerda el estado actual por si Paulo ha tocado el presupuesto a mano entre mensajes
+    // se le recuerda el estado actual por si el usuario ha tocado el presupuesto a mano entre mensajes
     resume: q.aiSessionId ? { sessionId: q.aiSessionId, prompt: `${ask}${attached}\n\n(Estado actual del presupuesto)\n${ctx}` } : undefined,
   }
 }

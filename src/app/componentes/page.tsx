@@ -82,7 +82,7 @@ export default async function ComponentsPage() {
             <Notice tone="info" title="Información">Se distinguen por fondo, icono y borde completo.</Notice>
             <Notice tone="ok" title="Todo correcto">La sincronización terminó sin errores.</Notice>
             <Notice tone="warn" title="Falta información">Este proyecto no tiene hosting.</Notice>
-            <Notice tone="bad" title="Error">No se pudo conectar con sn4p.dev.</Notice>
+            <Notice tone="bad" title="Error">No se pudo conectar con Uptime Kuma.</Notice>
           </div>
         </Card>
 
@@ -98,7 +98,7 @@ export default async function ComponentsPage() {
 
         <Card title="Edición en el sitio" note="Para cambiar un dato suelto de una ficha sin abrir un formulario: lápiz, Guardar o Cancelar (Esc).">
           <div className="grid gap-5 md:grid-cols-2">
-            <InlineField action={demoAction} label="Nombre" value="Easypanel iServisat" />
+            <InlineField action={demoAction} label="Nombre" value="Producción Dokploy" />
             <InlineField action={demoAction} label="Entorno" value="production" kind="select" options={OPTIONS} />
           </div>
         </Card>
@@ -106,7 +106,7 @@ export default async function ComponentsPage() {
         <Card title="Tabla y estado vacío">
           <Table head={['Proyecto', 'Estado', 'Versión']}>
             <tr><td className="font-semibold">Central</td><td><Pill tone="ok">Activo</Pill></td><td className="num">0.3.0</td></tr>
-            <tr><td className="font-semibold">sn4p.dev</td><td><Pill tone="accent">Mantenimiento</Pill></td><td className="num">2.1.4</td></tr>
+            <tr><td className="font-semibold">miweb.com</td><td><Pill tone="accent">Mantenimiento</Pill></td><td className="num">2.1.4</td></tr>
           </Table>
           <div className="mt-5"><Empty title="Sin resultados">Así se ve una lista vacía.</Empty></div>
         </Card>

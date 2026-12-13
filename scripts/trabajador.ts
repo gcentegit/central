@@ -5,7 +5,7 @@
  * Seguridad: solo acepta los tipos de trabajo de `handlers`, valida cada dato con Zod y nunca ejecuta comandos ni
  * opciones que vengan de Central: el comando de Claude Code se construye en src/lib/claude-cli.ts con opciones fijas.
  *
- *   CENTRAL_URL=https://central.sn4p.dev  CENTRAL_WORKER_TOKEN=…  bun run trabajador
+ *   CENTRAL_URL=http://central:3099  CENTRAL_WORKER_TOKEN=…  bun run trabajador
  */
 import { existsSync } from 'node:fs'
 import fs from 'node:fs/promises'

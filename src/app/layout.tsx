@@ -7,7 +7,7 @@ import { Sidebar } from '@/components/sidebar'
 import { Toaster, TooltipProvider } from '@/components/ui'
 import './globals.css'
 
-export const metadata: Metadata = { title: 'Central', description: 'CRM personal de Paulo · iServisat' }
+export const metadata: Metadata = { title: 'Central', description: 'CRM personal: proyectos, servidores, webs, clientes y presupuestos' }
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const signedIn = verifySession((await cookies()).get(SESSION_COOKIE)?.value)

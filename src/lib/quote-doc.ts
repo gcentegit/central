@@ -10,9 +10,9 @@ export function quoteDoc(q: DocQuote, brand: BrandSettings | null) {
   const range = (min: number, max: number) => moneyRange(min, t.variable ? max : null)
   const pay = phaseAmounts(q.phases, t.total).amounts
   const payMax = phaseAmounts(q.phases, t.totalMax).amounts
-  const name = brand?.businessName ?? 'iServisat'
+  const name = brand?.businessName ?? 'Central'
   const join = (...xs: (string | null | undefined | false)[]) => xs.filter(Boolean) as string[]
-  // la web sin protocolo; si es el propio nombre comercial (p. ej. «sn4p.dev»), una sola línea
+  // la web sin protocolo; si es el propio nombre comercial (p. ej. «miempresa.com»), una sola línea
   const site = brand?.website?.replace(/^https?:\/\//i, '').replace(/\/$/, '') || null
   const same = (a?: string | null, b?: string | null) => !!a && !!b && a.trim().toLowerCase() === b.trim().toLowerCase()
   return {

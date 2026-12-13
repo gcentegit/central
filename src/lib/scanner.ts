@@ -73,7 +73,13 @@ const SKIP = new Set(['node_modules', 'vendor', '.next', 'dist', 'build', '.git'
 // Carpetas que nunca se abren (credenciales)
 const SECRET = /(claves|api ?keys|secret|secrets|proxies|credentials|\.ssh)/i
 const GENERIC = new Set(['wordpress', 'public_html', 'web', 'scripts', 'ts', 'api', 'src', 'app', 'files', 'origen'])
-const MY_OWNERS = ['yosnap', 'codeia-academy', 'equipocaptaru', 'crmdev-tech', 'coetools', 'imagina-formacion', 'artilabs-ai', 'git.rcassociats.com', 'gitlab.blocknovas.com']
+/**
+ * Cuentas, organizaciones o servidores de git propios (`CENTRAL_OWNERS`, separados por comas): un remoto de otro
+ * titular es de un tercero. Sin la variable, ningún remoto cuenta como de un tercero.
+ */
+export const ownersFrom = (v = '') => v.split(',').map((o) => o.trim().toLowerCase()).filter(Boolean)
+const MY_OWNERS = ownersFrom(process.env.CENTRAL_OWNERS)
+const isOwner = (key: string) => !MY_OWNERS.length || MY_OWNERS.some((o) => key.includes(o))
 
 const FRAMEWORKS: [string, string][] = [['next', 'Next.js'], ['@angular/core', 'Angular'], ['astro', 'Astro'], ['nuxt', 'Nuxt'], ['svelte', 'Svelte'], ['vue', 'Vue'], ['react', 'React']]
 const STACK: [string, string][] = [
@@ -126,7 +132,7 @@ function git(dir: string, ...args: string[]): string {
 /** Si un remoto (url o titular/repo) es de una cuenta u organización propia. */
 export function isOwnRemote(r: string): boolean {
   const key = remoteKey(r)
-  return MY_OWNERS.some((o) => key.includes(o))
+  return isOwner(key)
 }
 
 function cleanRemote(r: string): string {
@@ -366,7 +372,7 @@ function lastActivity(d: FoundDir): Date | undefined {
 function classifyKind(d: FoundDir, top: string): Kind {
   const p = '/' + relPosix(d.rel) + '/'
   const owner = d.remote ? remoteKey(d.remote) : ''
-  const thirdParty = !!owner && !MY_OWNERS.some((o) => owner.includes(o))
+  const thirdParty = !!owner && !isOwner(owner)
   if (top === 'Clientes' || top === 'Trabajo') return /\/Proyectos test\//i.test(p) ? 'EXPERIMENT' : 'CLIENT'
   if (/\/(Sesi[oó]n|Sesiion|Workshop|Cursos|Formaci[oó]n|Proyectos para formaci[oó]n|Testing )/i.test(p)) return 'TRAINING'
   if (thirdParty) return 'EXPERIMENT'

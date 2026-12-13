@@ -83,7 +83,8 @@ export default async function QuotePage({ params }: { params: Promise<{ id: stri
           </div>
         </Card>
 
-        <AssistantCard quoteId={q.id} empty={q.items.length === 0} />
+        {/* el asistente necesita Claude Code en el equipo de un trabajador: apagado salvo CENTRAL_ASSISTANT=on */}
+        {process.env.CENTRAL_ASSISTANT === 'on' && <AssistantCard quoteId={q.id} empty={q.items.length === 0} />}
         <ItemsCard quoteId={q.id} items={q.items} vat={q.vat} rates={rateOptions} />
         <ContentCard q={{ ...q, schedule: (q.schedule as ScheduleRow[] | null) ?? [] }} />
         <PhasesCard quoteId={q.id} phases={q.phases} total={t.total} totalMax={t.totalMax} />

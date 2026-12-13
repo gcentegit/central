@@ -40,7 +40,7 @@ export async function syncAllRepos() {
 }
 
 const DEFAULT_HOST = { GITHUB: 'github.com', GITLAB: 'gitlab.com', GITEA: '' } as const
-// «https://github.com/», «GitHub.com/yosnap» o vacío (el del proveedor) → «github.com»
+// «https://github.com/», «GitHub.com/usuario» o vacío (el del proveedor) → «github.com»
 const hostOf = (v: unknown) => String(v ?? '').trim().toLowerCase().replace(/^[a-z]+:\/\//, '').replace(/[/?#].*$/, '').replace(/^www\./, '')
 const TokenForm = z.object({
   provider: z.enum(['GITHUB', 'GITLAB', 'GITEA']),

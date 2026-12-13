@@ -67,7 +67,7 @@ export async function refreshCalendars(form: FormData) {
   refresh()
 }
 
-/** Calendarios elegidos de una cuenta y el nombre con el que se ven (Sn4p, iServisat, Codeia…). */
+/** Calendarios elegidos de una cuenta y el nombre con el que se ven (Personal, Empresa…). */
 export async function saveCalendars(form: FormData) {
   await requireSession()
   const id = z.string().min(1).parse(form.get('id'))

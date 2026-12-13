@@ -20,7 +20,7 @@ export async function BrandCard() {
         <Field label="Color secundario" htmlFor="b-c2" hint="Detalles: caja del cliente, viñetas y esquina interior.">
           <Input id="b-c2" name="secondaryColor" type="color" defaultValue={b?.secondaryColor ?? '#0f1b2d'} className="h-12 w-28 cursor-pointer p-1" />
         </Field>
-        <Field label="Nombre comercial" htmlFor="b-name"><Input id="b-name" name="businessName" defaultValue={b?.businessName ?? 'iServisat'} required /></Field>
+        <Field label="Nombre comercial" htmlFor="b-name"><Input id="b-name" name="businessName" defaultValue={b?.businessName ?? ''} required /></Field>
         <Field label="Titular (persona o razón social)" htmlFor="b-owner"><Input id="b-owner" name="ownerName" defaultValue={v('ownerName')} /></Field>
         <Field label="NIF / CIF" htmlFor="b-tax"><Input id="b-tax" name="taxId" defaultValue={v('taxId')} /></Field>
         <Field label="IVA por defecto (%)" htmlFor="b-vat"><Input id="b-vat" name="defaultVat" inputMode="decimal" defaultValue={b ? v('defaultVat') : '21'} required /></Field>

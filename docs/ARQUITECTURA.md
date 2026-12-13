@@ -19,7 +19,13 @@
 - **MCP**: servidor stdio que usa el mismo cliente Prisma. Pensado para ejecutarse en el Mac apuntando a la BD.
 - **API v1** (`/api/v1`): HTTP JSON para otras apps (AgoraOne) con claves por app y permisos, creadas en Ajustes. Las consultas viven en `src/lib/api/` y las comparte con el MCP; las escrituras (crear y cambiar con `version`, nunca borrar), en `src/lib/api/mutations/`, que usan también las Server Actions correspondientes. Detalle en [API.md](API.md).
 
-## Despliegue (Dokploy · Sn4p.dev, central.sn4p.dev)
+## Despliegue en un LXC de Proxmox
+
+Despliegue de este fork: `docker-compose.lxc.yml` en un LXC de la red local, fuera de los servidores que vigila,
+con los mismos servicios `web`, `tareas`, `db` y `kuma`. Solo publica la web (3099) y el panel de Uptime Kuma (3098)
+en la red local. Pasos en [DESPLIEGUE-LXC.md](DESPLIEGUE-LXC.md).
+
+## Despliegue original (Dokploy, del proyecto del que sale el fork)
 
 - **Código**: repositorio `yosnap/central`; Dokploy despliega el compose `docker-compose.prod.yml` en cada push a `main`.
 - **Servicios**: `web` (Next, puerto 3000, dominio), `tareas` (`scripts/tareas-servidor.ts`: servidores cada minuto, uptime y Uptime Kuma cada 10 minutos), `db` (PostgreSQL) y `kuma` (Uptime Kuma); solo `web` se publica. Una sola imagen (`Dockerfile`, Bun) con `openssh-client`.

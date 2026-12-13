@@ -2,7 +2,7 @@
 
 ## Qué es
 
-Central es el CRM personal de Paulo (iServisat): un único sitio para clientes, proyectos de código, webs (de clientes, propias y centralizadas), presupuestos con fases, agenda, correo y notas. Expone un servidor MCP para que Claude y otras apps lean y escriban en él.
+Central es un CRM personal para desarrolladores: un único sitio para clientes, proyectos de código, webs (de clientes, propias y centralizadas), presupuestos con fases, agenda, correo y notas. Expone un servidor MCP para que Claude y otras apps lean y escriban en él.
 
 Monousuario. No es un SaaS (para eso existe CRMDev; no mezclar).
 
@@ -23,7 +23,7 @@ Monousuario. No es un SaaS (para eso existe CRMDev; no mezclar).
 - Prisma 7 + PostgreSQL, generador `prisma-client` con salida en `src/generated/prisma` y adaptador `@prisma/adapter-pg`
 - Tailwind CSS 4 (tokens en `src/app/globals.css`, `@theme`)
 - `@modelcontextprotocol/sdk` para el servidor MCP (stdio)
-- Docker; producción en Dokploy (Sn4p.dev, central.sn4p.dev) con el trabajador del Mac para lo que necesita el Mac
+- Docker; despliegue en un LXC de Proxmox (`docker-compose.lxc.yml`, `docs/DESPLIEGUE-LXC.md`) con un trabajador para lo que necesita las carpetas de los proyectos
 
 ## Comandos
 

@@ -23,7 +23,7 @@ export async function GoogleCard({ result, account, reason, origin }: { result?:
   return (
     <section id="google">
       <Card title="Google: correo y agenda" className="xl:col-span-2"
-        note="Gmail en solo lectura (buscar y guardar mensajes importantes) y Google Calendar (ver y crear eventos). Puedes conectar varias cuentas: Sn4p, iServisat, Codeia… Los permisos se guardan cifrados."
+        note="Gmail en solo lectura (buscar y guardar mensajes importantes) y Google Calendar (ver y crear eventos). Puedes conectar varias cuentas: la personal, la de la empresa… Los permisos se guardan cifrados."
         action={app && <ButtonLink href="/api/google/connect"><Plus className="size-5" aria-hidden />Conectar cuenta</ButtonLink>}>
         {r && <Notice tone={r.tone} title={r.title} className="mb-5">{result === 'ok' ? `${account} ya está en Central. Elige abajo qué calendarios quieres ver en la agenda.` : reason}</Notice>}
 

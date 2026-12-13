@@ -38,7 +38,7 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
         action={<NewEventButton calendars={calendarOptions} targets={options} today={dayKey(new Date())} />} />
       {calendars.length === 0 && (
         <Notice tone="info" title="Conecta tus calendarios de Google" className="mb-6" action={<ButtonLink href="/ajustes#google" variant="secondary">Ir a Ajustes</ButtonLink>}>
-          En Ajustes › Google conecta las cuentas (Sn4p, iServisat, Codeia) y elige qué calendarios quieres ver aquí.
+          En Ajustes › Google conecta tus cuentas y elige qué calendarios quieres ver aquí.
         </Notice>
       )}
       {errors.map((e) => <Notice key={e} tone="warn" title="Un calendario no se ha podido leer" className="mb-4">{e}</Notice>)}

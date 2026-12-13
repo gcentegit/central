@@ -12,7 +12,7 @@ import { exportData } from '../src/lib/data-sync'
 import { prisma } from '../src/lib/prisma'
 
 const arg = (name: string) => { const i = process.argv.indexOf(name); return i > 0 ? process.argv[i + 1] : undefined }
-const URL_PROD = 'https://central.sn4p.dev'
+const URL_PROD = (process.env.CENTRAL_URL ?? 'http://localhost:3099').replace(/\/$/, '')
 const url = (arg('--url') ?? URL_PROD).replace(/\/$/, '')
 const prodFile = path.join(os.homedir(), 'Library', 'Application Support', 'Central', 'produccion.env')
 const saved = fs.existsSync(prodFile) ? fs.readFileSync(prodFile, 'utf8').match(/^CENTRAL_API_TOKEN=(.*)$/m)?.[1] : undefined

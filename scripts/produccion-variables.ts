@@ -18,7 +18,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { prisma } from '../src/lib/prisma'
 
-const URL_PROD = 'https://central.sn4p.dev'
+const URL_PROD = (process.env.CENTRAL_URL ?? 'http://localhost:3099').replace(/\/$/, '')
 const DIR = path.join(os.homedir(), 'Library', 'Application Support', 'Central')
 const PROD_FILE = path.join(DIR, 'produccion.env')
 const WORKER_FILE = path.join(DIR, 'trabajador.env')

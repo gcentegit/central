@@ -1,6 +1,6 @@
 # Central
 
-Central es el CRM personal de Paulo (iServisat): un único sitio para todo lo que hoy está repartido entre carpetas,
+Central es un CRM personal para desarrolladores: un único sitio para todo lo que hoy está repartido entre carpetas,
 servidores, paneles y correo. Reúne los proyectos de código, los clientes, las webs y los servidores donde se
 despliegan, los presupuestos, la agenda y las notas, y lo expone por MCP para que Claude y otras apps lo consulten.
 
@@ -23,11 +23,13 @@ Es monousuario y no es un SaaS.
 
 ## Cómo funciona
 
-- **Producción**: Central corre en Dokploy, en el servidor Sn4p.dev, en `central.sn4p.dev` (web, tareas
-  programadas, PostgreSQL y Uptime Kuma en un mismo compose).
-- **Trabajador del Mac**: lo que solo puede hacer el Mac (escanear carpetas, `git fetch`, el asistente con Claude
-  Code, leer servidores con la clave de administración) se pide por una cola; el Mac solo hace conexiones de salida.
-- **En local**: el mismo Central puede correr en el Mac, con acceso directo a las carpetas.
+- **En un LXC de Proxmox** (recomendado): web, tareas programadas, PostgreSQL y Uptime Kuma en un compose
+  (`docker-compose.lxc.yml`), en la red local y fuera de los servidores que vigila. Se usa desde el navegador de
+  cualquier equipo. Guía en [docs/DESPLIEGUE-LXC.md](docs/DESPLIEGUE-LXC.md).
+- **Trabajador**: lo que necesita las carpetas de los proyectos (escanear, `git fetch`, revisar dependencias de
+  desarrollo) se pide por una cola a un trabajador en el equipo donde están; el trabajador solo hace conexiones de
+  salida.
+- **En local**: el mismo Central puede correr en un equipo de desarrollo, con acceso directo a las carpetas.
 
 Detalle en [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md).
 

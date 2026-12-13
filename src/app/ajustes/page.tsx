@@ -99,7 +99,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
 
         <ReposCard />
 
-        <Card title="Portfolio · sn4p.dev" note="Usuario administrador con el que Central publica proyectos en el portfolio. La contraseña se guarda cifrada.">
+        {(process.env.SN4P_API_URL || sn4p) && (<Card title="Portfolio · sn4p.dev" note="Usuario administrador con el que Central publica proyectos en el portfolio. La contraseña se guarda cifrada.">
           <ActionForm action={saveSn4p} success="Conexión con sn4p.dev guardada" className="grid gap-3 md:grid-cols-[2fr_1fr_1fr_auto]">
             <Input name="baseUrl" aria-label="URL de sn4p.dev" defaultValue={sn4p?.baseUrl ?? 'https://sn4p.dev'} required />
             <Input name="username" aria-label="Usuario" placeholder="Usuario" defaultValue={sn4p?.account ?? ''} required />
@@ -112,7 +112,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
               {sn4p.lastError ? <Pill tone="bad">{sn4p.lastError}</Pill> : sn4p.lastOkAt ? <Pill tone="ok">Conectado · {fmtDateTime(sn4p.lastOkAt)}</Pill> : <Pill>Sin probar</Pill>}
             </div>
           )}
-        </Card>
+        </Card>)}
 
         <Card title="Claves de API de vídeo" note="Una clave de YouTube Data API (Google Cloud) o de Bunny Stream. Varios canales pueden usar la misma.">
           <ActionForm action={addApiConnection} success="Clave añadida" className="mb-5 grid gap-3 md:grid-cols-[minmax(11rem,1fr)_1.5fr_1.5fr_2fr_auto]">

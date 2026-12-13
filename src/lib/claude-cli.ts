@@ -23,7 +23,7 @@ const SCHEMA = {
   type: 'object',
   required: ['message'],
   properties: {
-    message: { type: 'string', description: 'Respuesta para Paulo en Markdown: análisis, criterios del precio, riesgos y dudas.' },
+    message: { type: 'string', description: 'Respuesta para el usuario en Markdown: análisis, criterios del precio, riesgos y dudas.' },
     proposal: {
       type: 'object',
       description: 'Presupuesto completo propuesto. Omitir solo si de verdad no hay información para proponer nada.',
