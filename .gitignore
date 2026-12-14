@@ -17,7 +17,7 @@ inventario/webs.txt
 package-lock.json
 yarn.lock
 pnpm-lock.yaml
-backups/
+/backups/
 
 # documentos subidos al asistente de presupuestos
 storage/

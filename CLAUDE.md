@@ -62,6 +62,7 @@ scripts/import-websites.ts  alta masiva de webs desde un .txt
 src/lib/scanner.ts          lógica del escáner (sin dependencias de Next)
 src/lib/uptime.ts           comprobador de uptime
 src/lib/audit*.ts           auditoría de dependencias (osv-scanner, endoflife.date); estado a Uptime Kuma en kuma-push.ts
+src/lib/backups/            respaldos: lectura de Dokploy y Zerobyte, búsqueda de SQLite por SSH y cuándo avisar (rules.ts)
 src/lib/completeness.ts     reglas de información pendiente (un único sitio)
 src/lib/quotes.ts           cálculos de presupuestos (céntimos, totales y rangos, hitos, numeración); contenido común en quote-doc.ts, PDF en quote-pdf.tsx, Word en quote-docx.ts
 src/lib/google.ts           Google con OAuth propio: Gmail (solo lectura) y Calendar; agenda en agenda.ts, ligar a cliente/proyecto en link-targets.ts
@@ -75,7 +76,7 @@ src/lib/prisma.ts           cliente Prisma (singleton)
 src/lib/auth.ts, session.ts sesión monousuario con cookie firmada (HMAC)
 src/proxy.ts                redirige a /login sin cookie
 src/lib/alerts.ts           centro de alertas (campana de la navegación y /alertas): un único sitio para decidir qué es alerta
-src/app/                    páginas: / (resumen), alertas, pendientes, proyectos, webs, servidores, clientes, presupuestos, agenda, correo, ajustes, login
+src/app/                    páginas: / (resumen), alertas, pendientes, proyectos, webs, servidores, respaldos, clientes, presupuestos, agenda, correo, ajustes, login
 src/app/api/cron/uptime     endpoint para el cron de uptime (token)
 src/app/api/servidores      lista y estado de servidores para CostGuard (CENTRAL_API_TOKEN)
 src/mcp/server.ts           servidor MCP

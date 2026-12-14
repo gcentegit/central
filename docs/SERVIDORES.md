@@ -141,8 +141,18 @@ Retención: muestras detalladas 7 días, agregados por hora 90 días (igual que 
 - Servidor en rojo o gris → aviso en Resumen y en la navegación, con los proyectos afectados.
 - Protección incompleta → aparece en **Pendientes** del servidor con el comando para arreglarlo.
 - Web caída o lenta → aviso en Resumen *(hecho para caídas)*.
-- **Centro de alertas** (`src/lib/alerts.ts`, calculado al momento, sin tabla propia): campana en la navegación con el número y las más graves, y `/alertas` con todas en una tabla filtrable por tipo. Críticas: web caída, certificado a ≤ 3 días, servidor en rojo (con el motivo: puertos de más, servicios caídos, CPU/memoria/disco, protección crítica) o sin datos, vulnerabilidad crítica por actualizar. Avisos: web lenta (> 1500 ms), certificado a ≤ 14 días, protección incompleta, reinicio pendiente, parches de seguridad, vulnerabilidad alta, auditoría fallida o con más de 3 días.
+- **Centro de alertas** (`src/lib/alerts.ts`, calculado al momento, sin tabla propia): campana en la navegación con el número y las más graves, y `/alertas` con todas en una tabla filtrable por tipo. Críticas: web caída, certificado a ≤ 3 días, servidor en rojo (con el motivo: puertos de más, servicios caídos, CPU/memoria/disco, protección crítica) o sin datos, vulnerabilidad crítica por actualizar. Avisos: web lenta (> 1500 ms), certificado a ≤ 14 días, protección incompleta, reinicio pendiente, parches de seguridad, vulnerabilidad alta, auditoría fallida o con más de 3 días. Las de respaldos, en §5b.
 - Notificaciones fuera de Central: Uptime Kuma (webs, dependencias y parches de seguridad; ver §0).
+
+## 5b. Respaldos
+
+Central vigila las copias que hacen Dokploy y Zerobyte (`src/lib/backups/`, página `/respaldos`). Solo lee: no lanza, cambia ni borra copias. El servicio `tareas` las mira cada hora.
+
+- **Dokploy**: copias de bases de datos (también las de un compose) y de volúmenes. En las bases de datos comprueba además que el fichero esté en su destino (MinIO, R2), porque Dokploy puede dar por buena una copia que no llegó. Una base de datos sin ninguna copia sale como «Sin respaldo». No se vigila la copia que Dokploy hace de sí mismo: la consulta que la da devuelve también contraseñas.
+- **Zerobyte**: cada tarea con su último resultado, destino y programación. Su API da la fecha del último intento, sea bueno o malo, así que tras un fallo Central conserva la última buena que vio.
+- **SQLite** (`sqlite.ts`): una vez al día entra por SSH con la clave de administración, mira qué carpetas usan los contenedores y busca en ellas ficheros cuya cabecera sea de SQLite. No lee su contenido. Tienen copia si los incluye un volumen de Dokploy o una carpeta de Zerobyte, con sus exclusiones (`coverage.ts`). Sin infobar instalado desde Central no hay acceso de administración y sale «sin dato».
+- **Cuándo avisa** (`rules.ts`): copia fallada o base de datos sin respaldo, crítico; atrasada (frecuencia más 2 h: una diaria, a las 26 h), SQLite sin copia o más de 3 h sin poder leer el origen, aviso. Si no se puede leer el origen, sus copias pasan a «Sin dato» en lugar de acusarlas de ir atrasadas. En Pendientes salen los proyectos con una copia mal.
+- **Límites**: que una copia exista no prueba que se pueda restaurar. Copiar una SQLite en uso como fichero suelto puede dejarla incoherente; es mejor que la aplicación haga un `VACUUM INTO` o `.backup` antes.
 
 ## 6. MCP
 

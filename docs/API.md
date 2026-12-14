@@ -86,7 +86,7 @@ Nunca incluyen IPs, direcciones SSH, rutas de clave, tokens ni secretos (`src/li
 
 ### Alertas: formatos para quien las vigila
 
-Cada alerta lleva `key` (estable: el mismo aviso, la misma clave), `kind` (`web`, `ssl`, `server`, `patches`, `deps`), `level` (`critical`, `warning`), `title`, `detail`, `href` y `at`. Las de protección de servidor (`server-checks-{id}`) llevan además `fixes`: una entrada `{ detail, fix }` por comprobación sin hacer, con el comando para arreglarla.
+Cada alerta lleva `key` (estable: el mismo aviso, la misma clave), `kind` (`web`, `ssl`, `server`, `patches`, `deps`, `backup`), `level` (`critical`, `warning`), `title`, `detail`, `href` y `at`. Las de protección de servidor (`server-checks-{id}`) llevan además `fixes`: una entrada `{ detail, fix }` por comprobación sin hacer, con el comando para arreglarla.
 
 Claves por área:
 
@@ -99,6 +99,9 @@ Claves por área:
 | `patches-{id}`, `reboot-{id}` | Parches de seguridad / reinicio pendientes | aviso |
 | `deps-{ámbito}-{id}` | Vulnerabilidades de dependencias en ese ámbito (`production` o `development`): paquetes y si alguna es crítica | aviso, crítico si hay alguna |
 | `audit-error-{ámbito}-{id}`, `audit-stale-{ámbito}-{id}` | Auditoría de ese ámbito fallada o sin hacer en 3 días | aviso |
+| `backup-{id}` | Copia fallada, atrasada o base de datos sin respaldo en Dokploy | crítico si falló o no hay respaldo, aviso si va atrasada |
+| `backup-source-{id}` | Central lleva más de 3 h sin poder leer Dokploy o Zerobyte | aviso |
+| `sqlite-{id}` | Bases de datos SQLite de ese servidor sin copia | aviso |
 
 Flujo recomendado para una app que actúe sobre ellos (p. ej. AgoraOne): sondear `/api/v1/alertas` a intervalos, guardar las `key` ya avisadas y, cuando aparezca una nueva, generar la acción y avisar al usuario. En `server-checks-{id}`, ejecutar o proponer los comandos de `fixes`; en `deps-{ámbito}-{id}`, los paquetes están en `detail` y la auditoría propia del proyecto (`npm audit`…) da el resto. Para el detalle completo del servidor, `GET /api/v1/servidores/{id}` devuelve `checks[]` (con `fix`) y `protection: { done, total, level }`.
 

@@ -6,6 +6,7 @@ import { addApiConnection, addChannel, deleteChannel, deleteConnection, linkChan
 import { MAC_TASKS, macTaskInstalled } from '@/lib/mac-tasks'
 import { AddRootForm } from '@/components/settings/add-root-form'
 import { ReposCard } from '@/components/settings/repos-card'
+import { BackupsCard } from '@/components/settings/backups-card'
 import { KumaCard } from '@/components/settings/kuma-card'
 import { BrandCard } from '@/components/settings/brand-card'
 import { GoogleCard } from '@/components/settings/google-card'
@@ -94,6 +95,8 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         <RatesCard />
 
         <KumaCard />
+
+        <BackupsCard />
 
         <ApiKeysCard />
 

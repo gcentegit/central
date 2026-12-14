@@ -45,7 +45,7 @@ docker compose -f docker-compose.lxc.yml up -d --build
 | Servicio | Qué hace | Puerto en la red local |
 |---|---|---|
 | `web` | Central (Next.js); aplica las migraciones al arrancar | 3099 |
-| `tareas` | Lee los servidores cada minuto, comprueba las webs y sincroniza Uptime Kuma cada 10 minutos, copia las variables de los contenedores cada día | — |
+| `tareas` | Lee los servidores cada minuto, comprueba las webs y sincroniza Uptime Kuma cada 10 minutos, mira los respaldos cada hora, copia las variables de los contenedores cada día | — |
 | `db` | PostgreSQL 17 | — (no sale del compose) |
 | `kuma` | Uptime Kuma, avisos de webs caídas | 3098 |
 

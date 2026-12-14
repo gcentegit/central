@@ -126,6 +126,8 @@ model Project {
   envBackups      EnvBackup[]
   advisories      ProjectAdvisory[]
   audits          ProjectAudit[]
+  backups         Backup[]
+  sqliteFiles     SqliteFile[]
   kumaPushId      Int?          // monitor push de Uptime Kuma «Proyecto · dependencias»
   kumaPushToken   String?
   scannedAt       DateTime?
@@ -546,6 +548,8 @@ enum IntegrationProvider {
   GITEA
   MICROSOFT
   UPTIME_KUMA
+  DOKPLOY
+  ZEROBYTE
 }
 
 // Una conexión configurada en Ajustes. Los secretos van cifrados (AES-256-GCM) en `secret`.
@@ -562,6 +566,7 @@ model IntegrationConnection {
   channels  VideoChannel[]
   mailboxes MailAccount[]
   events    CalendarEventLink[]
+  backups   Backup[]
   createdAt DateTime            @default(now())
   updatedAt DateTime            @updatedAt
 }
@@ -726,6 +731,11 @@ model Server {
   websites      Website[] // la web de su panel (centralizada)
   kumaPushId    Int?      // monitor push de Uptime Kuma «Servidor · parches de seguridad»
   kumaPushToken String?
+  backups       Backup[]
+  sqliteFiles   SqliteFile[]
+  sqliteAt      DateTime? // última búsqueda de ficheros SQLite (bien o mal)
+  sqliteError   String?
+  zerobyteMounts Json?    // si aloja Zerobyte, qué carpetas del servidor ve dentro de su contenedor: [{ source, destination }]
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 }
@@ -898,4 +908,57 @@ model ApiChange {
 
   @@index([entity, entityId])
   @@index([createdAt])
+}
+
+// ───────── Respaldos ─────────
+
+// Una copia configurada en Dokploy o Zerobyte, o una base de datos de Dokploy que no tiene ninguna (status = missing).
+model Backup {
+  id            String                @id @default(cuid())
+  connectionId  String
+  connection    IntegrationConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+  externalId    String                // id en el origen
+  kind          String                // database | volume | files
+  name          String                // qué se copia: base de datos, volumen o carpeta
+  engine        String?               // postgres, mysql…
+  group         String?               // proyecto y entorno en Dokploy
+  appName       String?               // nombre del servicio en Docker
+  destination   String?
+  schedule      String?               // cron
+  status        String                // ok | error | running | never | disabled | missing
+  lastAt        DateTime?             // última ejecución, bien o mal
+  lastOkAt      DateTime?             // última copia buena
+  lastError     String?
+  size          BigInt?               // del último fichero en el destino
+  covers        Json?                 // qué ficheros protege, para saber qué SQLite quedan sin copia
+  serverId      String?
+  server        Server?               @relation(fields: [serverId], references: [id], onDelete: SetNull)
+  projectId     String?
+  project       Project?              @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  projectManual Boolean               @default(false) // elegido a mano: la lectura no lo cambia
+  firstSeenAt   DateTime              @default(now())
+
+  @@unique([connectionId, externalId])
+  @@index([projectId])
+  @@index([serverId])
+}
+
+// Base de datos SQLite encontrada en los volúmenes y carpetas de los contenedores de un servidor
+model SqliteFile {
+  id         String    @id @default(cuid())
+  serverId   String
+  server     Server    @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  path       String    // ruta en el servidor
+  volume     String?   // volumen de Docker
+  container  String?   // contenedor que la usa
+  size       BigInt
+  modifiedAt DateTime
+  coveredBy  String?   // copia que la protege; null = ninguna
+  ignoredAt  DateTime? // descartada a mano: no avisa
+  projectId  String?
+  project    Project?  @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  firstSeenAt DateTime @default(now())
+
+  @@unique([serverId, path])
+  @@index([projectId])
 }

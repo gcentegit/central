@@ -58,6 +58,13 @@ La visión completa está en `VISION.md`. Aquí, el orden de construcción.
 - [x] Tarjeta «Seguridad» en la ficha (ignorar, auditar ahora) y aviso en Pendientes
 - [x] Monitores push en Uptime Kuma: dependencias por proyecto y parches de seguridad por servidor (ver `docs/SERVIDORES.md` §0)
 
+## Fase 3d — Respaldos
+
+- [x] Vigilar las copias de Dokploy (con comprobación del fichero en su destino) y de Zerobyte; página Respaldos, campana y Pendientes (`SERVIDORES.md` §5b)
+- [x] Buscar bases de datos SQLite en los servidores y avisar de las que no tienen copia
+- [ ] Copia cifrada de la base de datos de Central en MinIO y R2
+- [ ] Prueba semanal de restauración
+
 ## Fase 3b — Servidores (modelo CostGuard / infobar)
 
 - [x] Decidido: opción A (Central lee con los mismos scripts remotos); Central es la fuente y CostGuard lee de Central — ver `SERVIDORES.md` §1

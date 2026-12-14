@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.0 — 14/12/2026
+
+- Respaldos: página nueva con las copias de Dokploy y Zerobyte, leídas cada hora. Avisa si una falla, se retrasa o falta, y en las bases de datos de Dokploy comprueba que el fichero esté en su destino.
+- Respaldos: búsqueda diaria de bases de datos SQLite en los servidores, con aviso de las que no tienen copia.
+- Ajustes › Respaldos: conexión de solo lectura con Dokploy y Zerobyte, con token de Cloudflare Access opcional.
+- API: las alertas pueden llevar el tipo `backup`.
+
 ## 0.7.0 — 14/12/2026
 
 - Central se puede instalar en un LXC de Proxmox y usar desde el navegador de cualquier ordenador, sin depender de un Mac.

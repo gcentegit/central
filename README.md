@@ -13,6 +13,7 @@ Es monousuario y no es un SaaS.
   con sus servicios y dominios, despliegues detectados y versión publicada.
 - **Secretos**: variables de cada entorno cifradas, con copias versionadas, también leídas del entorno desplegado.
 - **Seguridad**: auditoría diaria de dependencias, en producción y en desarrollo por separado (osv-scanner y endoflife.date), con avisos y exportación como issue.
+- **Respaldos**: copias de Dokploy y Zerobyte vigiladas, con aviso si fallan, se retrasan o faltan, y bases de datos SQLite sin copia.
 - **Webs**: de clientes, propias y servicios centralizados, vigiladas con Uptime Kuma y un comprobador propio.
 - **Servidores**: estado y protección de cada VPS por SSH de solo lectura (modelo infobar), servicios Docker
   enlazados con los proyectos y puertos medidos desde fuera.

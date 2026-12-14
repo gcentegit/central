@@ -11,6 +11,7 @@ import { metricas, RANGOS, type Rango } from '@/lib/servers/metrics'
 import type { Snapshot } from '@/lib/servers/snapshot'
 import { ConnectionNotice } from '@/components/servers/connection-notice'
 import { InstallButton } from '@/components/servers/install-button'
+import { BackupsSection } from '@/components/backups/backups-section'
 import { DeploymentsCard } from '@/components/deployments-card'
 import { ContainersCard } from '@/components/servers/containers-card'
 import { PanelWatch } from '@/components/servers/panel-watch'
@@ -117,6 +118,7 @@ export default async function ServerPage({ params, searchParams }: { params: Pro
         </Card>
       </div>
       <div className="mt-6">
+        <BackupsSection serverId={s.id} className="mb-6" />
         <DeploymentsCard serverId={s.id} className="mb-6" />
         <ServerDetails server={s} action={<InstallButton id={s.id} host={s.host} user={s.adminUser} />} />
       </div>

@@ -9,9 +9,10 @@ import { RepoCard } from '@/components/project/repo-card'
 import { SuggestedDomains } from '@/components/project/suggested-domains'
 import { InheritedServicesCard, PartsCard } from '@/components/project/system-cards'
 import { InstallationsCard } from '@/components/project/installations-card'
-import { ALERT_WHERE, DEPLOY_LABEL, TOOL_TYPES, projectIssues } from '@/lib/completeness'
+import { BACKUP_CHECK, ALERT_WHERE, DEPLOY_LABEL, TOOL_TYPES, projectIssues } from '@/lib/completeness'
 import { SecurityCard } from '@/components/project/security-card'
 import { auditScopes } from '@/lib/audit-import'
+import { BackupsSection } from '@/components/backups/backups-section'
 import { ArrowLeft } from 'lucide-react'
 import { BrandLogo } from '@/components/brand-logo'
 import { DeploymentsCard } from '@/components/deployments-card'
@@ -40,7 +41,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
       videos: { orderBy: [{ publishedAt: { sort: 'desc', nulls: 'last' } }, { createdAt: 'desc' }], include: { channel: { select: { name: true, provider: true } } } },
       videoChannels: { include: { channel: { select: { name: true, provider: true } } } },
       _count: { select: { services: true } },
-      audits: true,
+      audits: true, ...BACKUP_CHECK,
       advisories: { where: { resolvedAt: null }, orderBy: [{ ignoredAt: { sort: 'desc', nulls: 'first' } }, { severity: 'asc' }, { package: 'asc' }] },
       parent: { select: { id: true, name: true, services: { orderBy: [{ environment: 'asc' }, { position: 'asc' }], select: { id: true, name: true, environment: true, url: true, website: { select: { lastStatus: true } } } } } },
       parts: { where: { excluded: false }, select: { id: true, name: true, type: true, status: true, version: true }, orderBy: { name: 'asc' } },
@@ -159,6 +160,8 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
         <DeploymentsCard projectId={p.id} className="xl:col-span-3" />
 
         {audited.length > 0 && <SecurityCard projectId={p.id} projectName={p.name} scopes={audited} audits={p.audits} advisories={p.advisories} />}
+
+        <BackupsSection projectId={p.id} className="xl:col-span-3" />
 
         <PartsCard parts={p.parts} />
 

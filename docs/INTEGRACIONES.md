@@ -106,6 +106,15 @@ Variables: `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_
 
 ---
 
+## 5b. Respaldos: Dokploy y Zerobyte *(hecho)*
+
+Se conectan en Ajustes › Respaldos con la dirección y una clave de API. Qué se vigila, en `SERVIDORES.md` §5b.
+
+- **Dokploy**: la clave se crea en Settings › Profile › API/CLI Keys y va en la cabecera `x-api-key`. Dokploy no ofrece claves de solo lectura: la clave puede lo mismo que su usuario. Central solo hace consultas.
+- **Zerobyte**: la clave se crea en los ajustes del usuario, apartado API keys; misma cabecera.
+- La dirección tiene que ser `https`, salvo en la red local o Tailscale. No se siguen redirecciones, para no enviar la clave a otro sitio.
+- Si la dirección está detrás de Cloudflare Access, hace falta un token de servicio (id y secreto) permitido en esa aplicación.
+
 ## 6. Tokens y secretos
 
 Todos los tokens (Google, Meta, YouTube, GitHub, GitLab, Bunny, sn4p.dev) se guardan cifrados con AES-256-GCM (`CENTRAL_ENCRYPTION_KEY`) en `IntegrationConnection`. Nunca en logs ni en respuestas del MCP.

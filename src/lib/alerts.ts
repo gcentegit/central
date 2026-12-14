@@ -1,21 +1,23 @@
 /**
- * Centro de alertas: todo lo que hay que atender en webs, certificados, servidores y dependencias, calculado al momento
+ * Centro de alertas: todo lo que hay que atender en webs, certificados, servidores, dependencias y respaldos, calculado al momento
  * con los datos que ya guarda Central. Un único sitio para decidir qué es alerta: la campana y /alertas usan esto.
  */
 import { ALERT_WHERE } from './completeness'
 import { AUDIT_WHERE, auditScopes } from './audit-import'
 import { auditStale, SCOPE_LABEL } from './audit-scopes'
+import { backupState, UNREAD_MS } from './backups/rules'
+import { BACKUP_PROVIDERS } from './backups/sync'
 import { prisma } from './prisma'
 import { visibleStatus } from './servers/collect'
 import type { Snapshot } from './servers/snapshot'
 
-export type AlertKind = 'web' | 'ssl' | 'server' | 'patches' | 'deps'
+export type AlertKind = 'web' | 'ssl' | 'server' | 'patches' | 'deps' | 'backup'
 export type AlertLevel = 'critical' | 'warning'
 /** Comando para arreglar lo que falta, cuando la alerta va por comprobaciones de protección. */
 export type AlertFix = { detail: string; fix: string | null }
 export type Alert = { key: string; kind: AlertKind; level: AlertLevel; title: string; detail: string; href: string; at: Date | null; fixes?: AlertFix[] }
 
-export const ALERT_KIND_LABEL: Record<AlertKind, string> = { web: 'Webs', ssl: 'Certificados', server: 'Servidores', patches: 'Parches', deps: 'Dependencias' }
+export const ALERT_KIND_LABEL: Record<AlertKind, string> = { web: 'Webs', ssl: 'Certificados', server: 'Servidores', patches: 'Parches', deps: 'Dependencias', backup: 'Respaldos' }
 
 /** Mismo umbral de web lenta que la tarjeta «Webs» de Servidores. */
 export const SLOW_MS = 1500
@@ -115,9 +117,32 @@ async function dependencyAlerts(): Promise<Alert[]> {
   return out
 }
 
+async function backupAlerts(): Promise<Alert[]> {
+  const [conns, backups, files] = await Promise.all([
+    prisma.integrationConnection.findMany({ where: { provider: { in: [...BACKUP_PROVIDERS] } }, select: { id: true, label: true, lastOkAt: true, lastError: true, createdAt: true } }),
+    prisma.backup.findMany({ include: { connection: { select: { lastOkAt: true } } } }),
+    prisma.sqliteFile.findMany({ where: { coveredBy: null, ignoredAt: null }, select: { path: true, firstSeenAt: true, server: { select: { id: true, name: true } } }, orderBy: { path: 'asc' } }),
+  ])
+  const out: Alert[] = []
+  for (const c of conns) {
+    if (Date.now() - (c.lastOkAt ?? c.createdAt).getTime() > UNREAD_MS) out.push({ key: `backup-source-${c.id}`, kind: 'backup', level: 'warning', title: c.label, detail: `Central no puede leer sus copias${c.lastError ? `: ${c.lastError}` : ''}`, href: '/respaldos', at: c.lastOkAt })
+  }
+  for (const b of backups) {
+    const a = backupState(b, b.connection.lastOkAt).alert
+    if (a) out.push({ key: `backup-${b.id}`, kind: 'backup', level: a.level, title: [b.group, b.name, b.destination].filter(Boolean).join(' · '), detail: a.detail, href: b.projectId ? `/proyectos/${b.projectId}` : '/respaldos', at: b.status === 'error' ? b.lastAt : b.lastOkAt ?? b.firstSeenAt })
+  }
+  // una por servidor: una por fichero taparía el resto
+  for (const server of new Map(files.map((f) => [f.server.id, f.server])).values()) {
+    const own = files.filter((f) => f.server.id === server.id)
+    const names = own.slice(0, 3).map((f) => f.path.split('/').slice(-2).join('/'))
+    out.push({ key: `sqlite-${server.id}`, kind: 'backup', level: 'warning', title: server.name, detail: `${own.length} ${own.length === 1 ? 'base de datos SQLite' : 'bases de datos SQLite'} sin copia: ${names.join(', ')}${own.length > 3 ? ` y ${own.length - 3} más` : ''}`, href: '/respaldos', at: own.reduce((min, f) => (f.firstSeenAt < min ? f.firstSeenAt : min), own[0].firstSeenAt) })
+  }
+  return out
+}
+
 /** Todas las alertas abiertas: primero las críticas, después por tipo y nombre. */
 export async function collectAlerts(): Promise<Alert[]> {
-  const all = (await Promise.all([webAlerts(), serverAlertsList(), dependencyAlerts()])).flat()
+  const all = (await Promise.all([webAlerts(), serverAlertsList(), dependencyAlerts(), backupAlerts()])).flat()
   const kinds = Object.keys(ALERT_KIND_LABEL)
   return all.sort((a, b) => (a.level === b.level ? 0 : a.level === 'critical' ? -1 : 1) || kinds.indexOf(a.kind) - kinds.indexOf(b.kind) || a.title.localeCompare(b.title, 'es'))
 }
