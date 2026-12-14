@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.0 — 14/12/2026
+
+- Respaldos: Central guarda cada día una copia cifrada de su base de datos en los almacenes S3 conectados (MinIO, R2) y conserva 7 diarias, 4 semanales y 6 mensuales. Necesita la variable nueva `CENTRAL_BACKUP_KEY`.
+- Respaldos: prueba semanal de restauración de las copias de Central y de las de Postgres de Dokploy, en una base de datos temporal y aislada, con aviso si una no se puede restaurar. También a mano con «Probar ahora».
+- Ajustes › Copia de Central: alta de los almacenes, que se comprueban antes de guardarlos.
+- `scripts/restaurar-central.ts` y guía para recuperar Central en un LXC nuevo ([docs/DESPLIEGUE-LXC.md](docs/DESPLIEGUE-LXC.md)).
+- La imagen de Docker incluye Postgres 18 para las pruebas y ocupa más.
+
 ## 0.8.0 — 14/12/2026
 
 - Respaldos: página nueva con las copias de Dokploy y Zerobyte, leídas cada hora. Avisa si una falla, se retrasa o falta, y en las bases de datos de Dokploy comprueba que el fichero esté en su destino.

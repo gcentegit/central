@@ -17,8 +17,8 @@ export function safeUrl(raw: string) {
   return !h.includes('.') || h.endsWith('.local') || h.endsWith('.ts.net')
 }
 
-export async function getJson<T>(name: string, src: BackupSource, path: string, schema: z.ZodType<T>, timeoutMs = 20_000): Promise<T> {
-  const headers: Record<string, string> = { 'x-api-key': src.apiKey, accept: 'application/json' }
+export async function getJson<T>(name: string, src: BackupSource, path: string, schema: z.ZodType<T>, timeoutMs = 20_000, body?: object): Promise<T> {
+  const headers: Record<string, string> = { 'x-api-key': src.apiKey, accept: 'application/json', ...(body ? { 'content-type': 'application/json' } : {}) }
   if (src.cfId && src.cfSecret) {
     headers['CF-Access-Client-Id'] = src.cfId
     headers['CF-Access-Client-Secret'] = src.cfSecret
@@ -26,7 +26,7 @@ export async function getJson<T>(name: string, src: BackupSource, path: string, 
   let res: Response
   try {
     // sin seguir redirecciones: la clave no puede acabar en otro servidor
-    res = await fetch(`${src.url}${path}`, { headers, redirect: 'manual', signal: AbortSignal.timeout(timeoutMs) })
+    res = await fetch(`${src.url}${path}`, { headers, ...(body ? { method: 'POST', body: JSON.stringify(body) } : {}), redirect: 'manual', signal: AbortSignal.timeout(timeoutMs) })
   } catch (e) {
     throw new SourceError((e as Error).name === 'TimeoutError' ? `${name} tarda demasiado en responder` : `No se pudo conectar con ${name}`)
   }
@@ -39,8 +39,8 @@ export async function getJson<T>(name: string, src: BackupSource, path: string, 
   if (res.status === 403) throw new SourceError(`${name} no da permiso para leer las copias con esa clave`, 403)
   if (res.status === 429) throw new SourceError(`${name} ha frenado a Central por demasiadas peticiones`, 429)
   if (!res.ok) throw new SourceError(`${name} respondió con el error ${res.status}`, res.status)
-  const body: unknown = await res.json().catch(() => { throw new SourceError(`${name} no ha respondido con datos: revisa la dirección`) })
-  const parsed = schema.safeParse(body)
+  const data: unknown = await res.json().catch(() => { throw new SourceError(`${name} no ha respondido con datos: revisa la dirección`) })
+  const parsed = schema.safeParse(data)
   if (!parsed.success) throw new SourceError(`Central no entiende la respuesta de ${name} (¿versión nueva?)`)
   return parsed.data
 }

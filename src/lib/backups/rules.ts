@@ -1,6 +1,8 @@
 /**
  * Cuándo un respaldo está mal. Un único sitio para la campana, Pendientes y las tarjetas. Sin base de datos ni Next.
  */
+/** Almacén S3 donde Central guarda su propia copia. */
+export const STORE_PROVIDER = 'S3_BACKUP' as const
 const HOUR = 3_600_000
 const DAY = 24 * HOUR
 /** Margen sobre la frecuencia de la copia: una diaria avisa a las 26 h. */
@@ -42,4 +44,9 @@ export function backupState(b: BackupRow, read: Date | null, now = Date.now()): 
   }
   if (b.status === 'running') return { tone: 'ok', label: 'Copiando' }
   return b.lastOkAt ? { tone: 'ok', label: 'Al día' } : { tone: 'muted', label: 'Aún sin copias' }
+}
+
+/** Una copia que no se puede restaurar no sirve, aunque esté al día. Las que no se pueden probar no avisan. */
+export function testAlert(b: { testStatus: string | null; testError: string | null }): BackupState['alert'] | undefined {
+  return b.testStatus === 'error' ? { level: 'critical', detail: `La copia no pasa la prueba de restauración: ${b.testError ?? 'sin motivo'}` } : undefined
 }

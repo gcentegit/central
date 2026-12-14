@@ -55,6 +55,7 @@ prisma/schema.prisma        modelo de datos completo (fases 1–3)
 scripts/scan.ts             CLI del escáner de carpetas → BD o CSV (importación en src/lib/scan-import.ts)
 scripts/tareas-mac.sh       tareas programadas del Mac (launchd)
 scripts/uptime.ts           comprobación manual de webs
+scripts/restaurar-central.ts restaura una copia de Central en una base de datos vacía
 scripts/servidores.ts       lectura de servidores por SSH y registro que usa remote/alta-servidor.sh
 remote/                     scripts que se instalan en los servidores (infobar), copiados de CostGuard
 src/lib/servers/            lectura SSH, parseo, estados y protección, puertos desde fuera, emparejado con proyectos
@@ -62,7 +63,7 @@ scripts/import-websites.ts  alta masiva de webs desde un .txt
 src/lib/scanner.ts          lógica del escáner (sin dependencias de Next)
 src/lib/uptime.ts           comprobador de uptime
 src/lib/audit*.ts           auditoría de dependencias (osv-scanner, endoflife.date); estado a Uptime Kuma en kuma-push.ts
-src/lib/backups/            respaldos: lectura de Dokploy y Zerobyte, búsqueda de SQLite por SSH y cuándo avisar (rules.ts)
+src/lib/backups/            respaldos: lectura de Dokploy y Zerobyte, búsqueda de SQLite por SSH, copia de Central (central.ts), prueba de restauración (restore-test.ts) y cuándo avisar (rules.ts)
 src/lib/completeness.ts     reglas de información pendiente (un único sitio)
 src/lib/quotes.ts           cálculos de presupuestos (céntimos, totales y rangos, hitos, numeración); contenido común en quote-doc.ts, PDF en quote-pdf.tsx, Word en quote-docx.ts
 src/lib/google.ts           Google con OAuth propio: Gmail (solo lectura) y Calendar; agenda en agenda.ts, ligar a cliente/proyecto en link-targets.ts

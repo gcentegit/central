@@ -62,8 +62,8 @@ La visión completa está en `VISION.md`. Aquí, el orden de construcción.
 
 - [x] Vigilar las copias de Dokploy (con comprobación del fichero en su destino) y de Zerobyte; página Respaldos, campana y Pendientes (`SERVIDORES.md` §5b)
 - [x] Buscar bases de datos SQLite en los servidores y avisar de las que no tienen copia
-- [ ] Copia cifrada de la base de datos de Central en MinIO y R2
-- [ ] Prueba semanal de restauración
+- [x] Copia diaria y cifrada de la base de datos de Central en MinIO y R2, con guía para restaurarla (`DESPLIEGUE-LXC.md` §7)
+- [x] Prueba semanal de restauración de la copia de Central y de las de Postgres de Dokploy
 
 ## Fase 3b — Servidores (modelo CostGuard / infobar)
 

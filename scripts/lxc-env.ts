@@ -22,6 +22,8 @@ const vars = {
   CENTRAL_SESSION_SECRET: token(48),
   // 32 bytes en base64: cifra los secretos de la BD. Guarda una copia fuera del LXC: sin ella no se pueden leer.
   CENTRAL_ENCRYPTION_KEY: randomBytes(32).toString('base64'),
+  // cifra las copias de la base de datos. Guárdala también fuera del LXC: sin ella las copias no sirven.
+  CENTRAL_BACKUP_KEY: randomBytes(32).toString('base64'),
   CRON_TOKEN: token(),
   CENTRAL_API_TOKEN: token(),
   CENTRAL_WORKER_TOKEN: token(),
@@ -33,4 +35,4 @@ const body = Object.entries(vars).map(([k, v]) => `${k}=${v}`).join('\n') + '\n'
 fs.writeFileSync(file, body, { mode: 0o600 })
 console.log(`Creado ${file} (permisos 600).`)
 console.log(`Contraseña para entrar en Central: ${password}`)
-console.log('Rellena CENTRAL_OWNERS y guarda una copia de CENTRAL_ENCRYPTION_KEY fuera del LXC.')
+console.log('Rellena CENTRAL_OWNERS y guarda una copia de CENTRAL_ENCRYPTION_KEY y CENTRAL_BACKUP_KEY fuera del LXC.')

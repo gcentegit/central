@@ -5,7 +5,7 @@
 import { ALERT_WHERE } from './completeness'
 import { AUDIT_WHERE, auditScopes } from './audit-import'
 import { auditStale, SCOPE_LABEL } from './audit-scopes'
-import { backupState, UNREAD_MS } from './backups/rules'
+import { backupState, STORE_PROVIDER, testAlert, UNREAD_MS } from './backups/rules'
 import { BACKUP_PROVIDERS } from './backups/sync'
 import { prisma } from './prisma'
 import { visibleStatus } from './servers/collect'
@@ -119,7 +119,7 @@ async function dependencyAlerts(): Promise<Alert[]> {
 
 async function backupAlerts(): Promise<Alert[]> {
   const [conns, backups, files] = await Promise.all([
-    prisma.integrationConnection.findMany({ where: { provider: { in: [...BACKUP_PROVIDERS] } }, select: { id: true, label: true, lastOkAt: true, lastError: true, createdAt: true } }),
+    prisma.integrationConnection.findMany({ where: { provider: { in: [...BACKUP_PROVIDERS, STORE_PROVIDER] } }, select: { id: true, label: true, lastOkAt: true, lastError: true, createdAt: true } }),
     prisma.backup.findMany({ include: { connection: { select: { lastOkAt: true } } } }),
     prisma.sqliteFile.findMany({ where: { coveredBy: null, ignoredAt: null }, select: { path: true, firstSeenAt: true, server: { select: { id: true, name: true } } }, orderBy: { path: 'asc' } }),
   ])
@@ -129,6 +129,8 @@ async function backupAlerts(): Promise<Alert[]> {
   }
   for (const b of backups) {
     const a = backupState(b, b.connection.lastOkAt).alert
+    const t = testAlert(b)
+    if (t) out.push({ key: `restore-${b.id}`, kind: 'backup', level: t.level, title: [b.group, b.name, b.destination].filter(Boolean).join(' · '), detail: t.detail, href: b.projectId ? `/proyectos/${b.projectId}` : '/respaldos', at: b.testedAt })
     if (a) out.push({ key: `backup-${b.id}`, kind: 'backup', level: a.level, title: [b.group, b.name, b.destination].filter(Boolean).join(' · '), detail: a.detail, href: b.projectId ? `/proyectos/${b.projectId}` : '/respaldos', at: b.status === 'error' ? b.lastAt : b.lastOkAt ?? b.firstSeenAt })
   }
   // una por servidor: una por fichero taparía el resto

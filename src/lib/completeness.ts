@@ -5,7 +5,7 @@
  */
 import type { DeployStatus, Platform, Prisma, ProjectKind, ProjectStatus, ProjectType } from '@/generated/prisma/client'
 import { SCOPE_LABEL, SCOPES } from './audit-scopes'
-import { backupState, type BackupRow } from './backups/rules'
+import { backupState, testAlert, type BackupRow } from './backups/rules'
 
 export interface ProjectForCheck {
   kind: ProjectKind
@@ -23,7 +23,7 @@ export interface ProjectForCheck {
   _count: { services: number }
   /** Solo las que obligan a actualizar (ALERT_WHERE). */
   advisories: { scope: string }[]
-  backups: (BackupRow & { connection: { lastOkAt: Date | null } })[]
+  backups: (BackupRow & { testStatus: string | null; testError: string | null } & { connection: { lastOkAt: Date | null } })[]
   /** Bases de datos SQLite sin copia. */
   sqliteFiles: { id: string }[]
 }
@@ -63,8 +63,10 @@ export function projectIssues(p: ProjectForCheck): Issue[] {
   const bad = p.backups.map((b) => ({ b, alert: backupState(b, b.connection.lastOkAt).alert })).filter((x) => x.alert)
   const bare = bad.filter((x) => x.b.status === 'missing').length + p.sqliteFiles.length
   const failing = bad.filter((x) => x.b.status !== 'missing').length
+  const broken = p.backups.filter((b) => testAlert(b)).length
   if (bare) out.push({ key: 'backup-missing', label: bare === 1 ? 'Una base de datos sin respaldo' : `${bare} bases de datos sin respaldo` })
   if (failing) out.push({ key: 'backup-failing', label: failing === 1 ? 'Un respaldo fallido o atrasado' : `${failing} respaldos fallidos o atrasados` })
+  if (broken) out.push({ key: 'backup-restore', label: broken === 1 ? 'Un respaldo que no se puede restaurar' : `${broken} respaldos que no se pueden restaurar` })
   if (p.kind === 'CLIENT' && !p.clientId) out.push({ key: 'client', label: 'Falta el cliente' })
   if (!p.phase) out.push({ key: 'phase', label: 'Falta la fase' })
   if (!p.description && !(p.type && TOOL_TYPES.includes(p.type))) out.push({ key: 'description', label: 'Falta una descripción' })
@@ -76,7 +78,7 @@ export const NEEDS_INFO_WHERE = { excluded: false, goneAt: null, kind: { in: ['C
 
 /** Lo que hace falta de los respaldos para saber si están bien. */
 export const BACKUP_CHECK = {
-  backups: { select: { status: true, schedule: true, lastOkAt: true, lastError: true, firstSeenAt: true, connection: { select: { lastOkAt: true } } } },
+  backups: { select: { status: true, schedule: true, lastOkAt: true, lastError: true, firstSeenAt: true, testStatus: true, testError: true, connection: { select: { lastOkAt: true } } } },
   sqliteFiles: { where: { coveredBy: null, ignoredAt: null }, select: { id: true } },
 } as const satisfies Prisma.ProjectSelect
 

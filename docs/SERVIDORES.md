@@ -146,13 +146,20 @@ Retención: muestras detalladas 7 días, agregados por hora 90 días (igual que 
 
 ## 5b. Respaldos
 
-Central vigila las copias que hacen Dokploy y Zerobyte (`src/lib/backups/`, página `/respaldos`). Solo lee: no lanza, cambia ni borra copias. El servicio `tareas` las mira cada hora.
+Central vigila las copias que hacen Dokploy y Zerobyte, guarda la de su propia base de datos y prueba a restaurarlas (`src/lib/backups/`, página `/respaldos`). En Dokploy y Zerobyte solo lee: no lanza, cambia ni borra copias. El servicio `tareas` las mira cada hora.
 
 - **Dokploy**: copias de bases de datos (también las de un compose) y de volúmenes. En las bases de datos comprueba además que el fichero esté en su destino (MinIO, R2), porque Dokploy puede dar por buena una copia que no llegó. Una base de datos sin ninguna copia sale como «Sin respaldo». No se vigila la copia que Dokploy hace de sí mismo: la consulta que la da devuelve también contraseñas.
 - **Zerobyte**: cada tarea con su último resultado, destino y programación. Su API da la fecha del último intento, sea bueno o malo, así que tras un fallo Central conserva la última buena que vio.
 - **SQLite** (`sqlite.ts`): una vez al día entra por SSH con la clave de administración, mira qué carpetas usan los contenedores y busca en ellas ficheros cuya cabecera sea de SQLite. No lee su contenido. Tienen copia si los incluye un volumen de Dokploy o una carpeta de Zerobyte, con sus exclusiones (`coverage.ts`). Sin infobar instalado desde Central no hay acceso de administración y sale «sin dato».
-- **Cuándo avisa** (`rules.ts`): copia fallada o base de datos sin respaldo, crítico; atrasada (frecuencia más 2 h: una diaria, a las 26 h), SQLite sin copia o más de 3 h sin poder leer el origen, aviso. Si no se puede leer el origen, sus copias pasan a «Sin dato» en lugar de acusarlas de ir atrasadas. En Pendientes salen los proyectos con una copia mal.
-- **Límites**: que una copia exista no prueba que se pueda restaurar. Copiar una SQLite en uso como fichero suelto puede dejarla incoherente; es mejor que la aplicación haga un `VACUUM INTO` o `.backup` antes.
+- **Copia de Central** (`central.ts`, `archive.ts`, `store.ts`): cada día, `pg_dump` cifrado con AES-256-GCM y `CENTRAL_BACKUP_KEY` en cada almacén de Ajustes › Copia de Central. Conserva 7 diarias, 4 semanales y 6 mensuales; cuenta las copias que hay, así que si dejan de hacerse no borra las viejas, y solo borra ficheros con su nombre. El estado sale de lo que hay en el almacén, no de lo que Central recuerda. Cómo conectarla y restaurarla, en `DESPLIEGUE-LXC.md` §7.
+- **Prueba de restauración** (`restore-test.ts`, `postgres.ts`): cada semana, y con «Probar ahora», baja la última copia, la restaura y apunta las tablas y filas que trae. Si no sale bien, la repite al día siguiente.
+  - Se restaura en un Postgres 18 desechable dentro del contenedor, sin red y con un usuario sin acceso a las claves de Central; nunca en su base de datos. La carpeta se borra siempre, también si falla.
+  - La de Central se compara tabla a tabla con las filas que había al hacerla. Las de Dokploy tienen que traer tablas con filas.
+  - Las de Dokploy se bajan con un enlace temporal que da su API, sin guardar las claves de sus almacenes. Durante la prueba hay datos de producción en el LXC, sin cifrar.
+  - Quedan como «No se puede probar», sin avisar: las que Dokploy cifra, las que usan una extensión de Postgres que Central no trae (sí trae pgvector y las de serie), las que no caben en el disco y las que no se pueden bajar. MySQL, MariaDB y MongoDB no se prueban.
+  - Zerobyte no se prueba: su comprobación (`doctor`) también repara el repositorio y Central ahí solo lee. Hay que lanzarla desde Zerobyte.
+- **Cuándo avisa** (`rules.ts`): copia fallada, que no pasa la prueba de restauración o base de datos sin respaldo, crítico; atrasada (frecuencia más 2 h: una diaria, a las 26 h), SQLite sin copia o más de 3 h sin poder leer el origen, aviso. Si no se puede leer el origen, sus copias pasan a «Sin dato» en lugar de acusarlas de ir atrasadas. En Pendientes salen los proyectos con una copia mal.
+- **Límites**: copiar una SQLite en uso como fichero suelto puede dejarla incoherente; es mejor que la aplicación haga un `VACUUM INTO` o `.backup` antes.
 
 ## 6. MCP
 

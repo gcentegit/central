@@ -97,6 +97,18 @@ async function each<T, R>(items: T[], fn: (x: T) => Promise<R>): Promise<R[]> {
   return out
 }
 
+/**
+ * Último fichero de una copia, con un enlace de descarga que caduca a los 15 minutos. Dokploy solo necesita permiso de
+ * lectura para darlo, y así Central no guarda las claves de sus almacenes.
+ */
+export async function latestDokployFile(src: BackupSource, backupId: string) {
+  const files = await getJson('Dokploy', src, `/api/backup.listBackupFilesByBackupId?backupId=${encodeURIComponent(backupId)}`, Files, 60_000)
+  const last = [...files].sort((a, b) => (b.ModTime ?? '').localeCompare(a.ModTime ?? ''))[0]
+  if (!last) throw new Error('no hay ningún fichero en el destino')
+  const { url } = await getJson('Dokploy', src, '/api/backup.getDownloadUrl', z.object({ url: z.url() }), 60_000, { backupId, fileName: last.Path })
+  return { file: last.Path, size: last.Size, url }
+}
+
 export async function readDokploy(src: BackupSource): Promise<ReadBackup[]> {
   const get = <T>(path: string, schema: z.ZodType<T>, ms?: number) => getJson('Dokploy', src, `/api/${path}`, schema, ms)
   const q = encodeURIComponent

@@ -10,6 +10,11 @@ RUN bunx prisma generate && bun --bun next build
 FROM oven/bun:1.4
 # ssh para leer los servidores (infobar); git y osv-scanner para revisar las dependencias de lo que está en producción
 RUN apt-get update && apt-get install -y --no-install-recommends openssh-client ca-certificates git curl && rm -rf /var/lib/apt/lists/*
+# Postgres 18 para copiar la base de datos de Central y probar restauraciones en un servidor desechable (sin crear ninguno aquí)
+RUN apt-get update && apt-get install -y --no-install-recommends postgresql-common \
+  && echo 'create_main_cluster = false' > /etc/postgresql-common/createcluster.conf \
+  && /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y \
+  && apt-get install -y --no-install-recommends postgresql-18 postgresql-18-pgvector && rm -rf /var/lib/apt/lists/*
 COPY scripts/osv-scanner.sh /tmp/
 RUN bash /tmp/osv-scanner.sh /usr/local/bin && rm /tmp/osv-scanner.sh
 WORKDIR /app

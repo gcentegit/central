@@ -5,7 +5,12 @@ import { z } from 'zod'
 import { decryptJson, encryptJson } from '../crypto'
 import { prisma } from '../prisma'
 import { requireSession } from '../session'
+import { PREFIX } from './archive'
+import { backupCentral, storeOf } from './central'
 import { safeUrl } from './http'
+import { testBackup } from './restore-test'
+import { STORE_PROVIDER } from './rules'
+import { openStore } from './store'
 import { BACKUP_PROVIDERS, PROVIDER_LABEL, syncBackups, syncSqlite } from './sync'
 import type { BackupSource } from './types'
 
@@ -80,4 +85,59 @@ export async function setSqliteIgnored(form: FormData) {
   const id = Id.parse(form.get('id'))
   await prisma.sqliteFile.update({ where: { id }, data: { ignoredAt: form.get('ignore') === '1' ? new Date() : null } })
   refresh()
+}
+
+const StoreForm = z.object({
+  id: z.string().max(40).optional(),
+  label: z.string().trim().min(1).max(60),
+  url: z.string().trim().url(),
+  bucket: z.string().trim().regex(/^[a-z0-9][a-z0-9._-]{1,62}$/i),
+  region: z.string().trim().max(40).optional(),
+  accessKeyId: z.string().trim().max(300).optional(),
+  secretAccessKey: z.string().trim().max(300).optional(),
+})
+
+/** Guarda un almacén para la copia de Central (claves cifradas; vacías = no cambiar) solo si deja escribir, leer y borrar. */
+export async function saveBackupStore(form: FormData) {
+  await requireSession()
+  const parsed = StoreForm.safeParse(Object.fromEntries(form))
+  if (!parsed.success) return { error: 'Revisa los datos: la dirección empieza por http y el bucket solo lleva letras, números, puntos y guiones' }
+  const d = parsed.data
+  if (!safeUrl(d.url)) return { error: 'Usa una dirección https://, o la de tu red local: por Internet sin cifrar se vería lo que se envía' }
+  const baseUrl = new URL(d.url).origin
+  const existing = d.id ? await prisma.integrationConnection.findFirst({ where: { id: d.id, provider: STORE_PROVIDER } }) : null
+  if (d.id && !existing) return { error: 'Ese almacén ya no existe: recarga la página' }
+  // al cambiar de servidor hay que volver a escribir las claves: las guardadas no se mandan a otro sitio
+  const same = existing?.baseUrl === baseUrl
+  const old = same ? decryptJson<{ accessKeyId: string; secretAccessKey: string }>(existing?.secret) : null
+  const secret = { accessKeyId: d.accessKeyId || old?.accessKeyId, secretAccessKey: d.secretAccessKey || old?.secretAccessKey }
+  if (!secret.accessKeyId || !secret.secretAccessKey) return { error: existing && !same ? 'Has cambiado la dirección: escribe también las dos claves' : 'Faltan la clave de acceso o la secreta' }
+  const region = d.region || (baseUrl.endsWith('.r2.cloudflarestorage.com') ? 'auto' : 'us-east-1')
+  const data = { provider: STORE_PROVIDER, label: d.label, baseUrl, secret: encryptJson(secret), config: { bucket: d.bucket, region }, lastError: null, lastOkAt: new Date() }
+  try { await openStore(storeOf(data)).check(PREFIX) } catch (e) { return { error: `No se ha guardado. ${(e as Error).message}` } }
+  if (existing) await prisma.integrationConnection.update({ where: { id: existing.id }, data })
+  else await prisma.integrationConnection.create({ data })
+  refresh()
+}
+
+/** Central deja de usar el almacén; las copias que ya hay se quedan. */
+export async function removeBackupStore(form: FormData) {
+  await requireSession()
+  await prisma.integrationConnection.deleteMany({ where: { id: Id.parse(form.get('id')), provider: STORE_PROVIDER } })
+  refresh()
+}
+
+export async function backupCentralNow() {
+  await requireSession()
+  const bad = (await backupCentral({ force: true })).filter((r) => r.error)
+  refresh()
+  if (bad.length) return { error: bad.map((r) => `${r.name}: ${r.error}`).join(' · ') }
+}
+
+export async function testBackupNow(form: FormData) {
+  await requireSession()
+  const r = await testBackup(Id.parse(form.get('id')))
+  refresh()
+  if (!r) return { error: 'Esa copia no se puede probar' }
+  if (r.error) return { error: r.status === 'skipped' ? `No se puede probar: ${r.error}` : `No pasa la prueba: ${r.error}` }
 }

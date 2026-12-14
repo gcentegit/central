@@ -106,3 +106,6 @@ campos de una fase) y `update_phase` del MCP, con la misma validación y el mism
 
 ## 2026-12-13 · El trabajador de Linux solo lee
 En el VPS de desarrollo el trabajador corre con un usuario propio y aislado (systemd), no con el dueño de las carpetas, que tiene sudo y docker: si alguien controlara Central o el trabajador, por esta vía no podría cambiar código ni llegar a las claves de ese usuario. A cambio no hace `git fetch` ni borra worktrees; Central solo entrega a cada trabajador lo que dice saber hacer. Llega al LXC por Tailscale, a través del nodo que publica la red de casa, sin instalar nada en el LXC.
+
+## 2026-12-14 · Las copias se prueban en un Postgres desechable
+Restaurar las copias de los proyectos dentro del Postgres de Central ejecutaría volcados ajenos en el mismo servidor que guarda sus datos, y un corte a medias dejaría bases de datos sueltas. Se usa un servidor temporal en el contenedor, a cambio de una imagen algo mayor. Las copias de Central llevan una clave propia (`CENTRAL_BACKUP_KEY`): quien consiga una copia y esa clave todavía necesita `CENTRAL_ENCRYPTION_KEY` para leer los secretos.

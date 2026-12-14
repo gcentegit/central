@@ -34,7 +34,8 @@ El script crea el `.env` con secretos aleatorios y muestra una sola vez la contr
 - Rellena `CENTRAL_OWNERS` con tus cuentas u organizaciones de git, separadas por comas. Sirve para distinguir tus
   repositorios de los de terceros.
 - Guarda una copia de `CENTRAL_ENCRYPTION_KEY` fuera del LXC (gestor de contraseñas). Sin ella no se pueden leer los
-  secretos cifrados de la base de datos ni restaurar una copia.
+  secretos cifrados de la base de datos, tampoco después de restaurar una copia.
+- Guarda también fuera `CENTRAL_BACKUP_KEY`: cifra las copias de la base de datos y sin ella no se pueden abrir.
 
 ## 4. Arrancar
 
@@ -45,7 +46,7 @@ docker compose -f docker-compose.lxc.yml up -d --build
 | Servicio | Qué hace | Puerto en la red local |
 |---|---|---|
 | `web` | Central (Next.js); aplica las migraciones al arrancar | 3099 |
-| `tareas` | Lee los servidores cada minuto, comprueba las webs y sincroniza Uptime Kuma cada 10 minutos, mira los respaldos cada hora, copia las variables de los contenedores cada día | — |
+| `tareas` | Lee los servidores cada minuto, comprueba las webs y sincroniza Uptime Kuma cada 10 minutos, mira los respaldos cada hora, guarda una copia de Central cada día y prueba las copias cada semana, copia las variables de los contenedores cada día | — |
 | `db` | PostgreSQL 17 | — (no sale del compose) |
 | `kuma` | Uptime Kuma, avisos de webs caídas | 3098 |
 
@@ -88,7 +89,57 @@ Escanea las carpetas de proyectos y revisa sus dependencias. Solo lee y solo sal
 Tiene que terminar con «conectado con Central», y en Ajustes › Trabajadores sale «Conectado». Los proyectos aparecen en
 un minuto. Para actualizarlo, `git pull`, `bun install` y repetir `instalar`; `estado` y `quitar` hacen lo que dicen.
 
-## 7. Actualizar
+## 7. Copia de la base de datos de Central
+
+Cada día Central guarda una copia cifrada de su base de datos en los almacenes S3 que conectes. Qué hace y cuándo
+avisa, en `SERVIDORES.md` §5b.
+
+1. Si instalaste Central antes de la versión 0.9.0, añade la clave de las copias (una sola vez: si la cambias, las
+   copias anteriores solo se abren con la antigua):
+
+   ```bash
+   cd /opt/central
+   grep -q '^CENTRAL_BACKUP_KEY=' .env || echo "CENTRAL_BACKUP_KEY=$(openssl rand -base64 32)" >> .env
+   docker compose -f docker-compose.lxc.yml up -d
+   ```
+
+   Copia esa línea y la de `CENTRAL_ENCRYPTION_KEY` a tu gestor de contraseñas. Si se pierde el LXC, son lo único que
+   no está en la copia.
+2. Crea en MinIO y en R2 un bucket solo para esto y una clave que únicamente pueda leer, escribir y borrar en él.
+3. En **Ajustes › Copia de Central**, añade cada almacén. Para MinIO usa su dirección de la red local y el puerto de la
+   API S3 (normalmente el 9000, no el de la consola). Para R2, `https://<id-de-cuenta>.r2.cloudflarestorage.com`.
+4. En **Respaldos**, pulsa «Copiar Central» y después «Probar ahora» en cada una.
+
+La copia lleva la base de datos completa. No lleva el fichero de variables, las claves SSH (se arregla instalando otra
+vez infobar en cada servidor), los documentos subidos (`central-storage`) ni Uptime Kuma.
+
+### Restaurar
+
+Descarga la copia más reciente (`central/central-<fecha>.dump.enc`) desde la consola de MinIO o de R2 y déjala en el
+LXC, por ejemplo en `/root/copia`.
+
+En un LXC nuevo, sigue los pasos 1 a 3 de esta guía y pon en el fichero de variables las `CENTRAL_ENCRYPTION_KEY` y
+`CENTRAL_BACKUP_KEY` guardadas. Después, sin haber arrancado Central todavía:
+
+```bash
+cd /opt/central
+docker compose -f docker-compose.lxc.yml up -d --wait db
+docker compose -f docker-compose.lxc.yml run --rm --no-deps -v /root/copia:/copia web \
+  bun scripts/restaurar-central.ts /copia/central-<fecha>.dump.enc
+docker compose -f docker-compose.lxc.yml up -d --build
+```
+
+En un Central que ya tiene datos, aparta antes la base de datos actual. El script se niega a escribir encima de otra:
+
+```bash
+docker compose -f docker-compose.lxc.yml stop web tareas
+docker compose -f docker-compose.lxc.yml exec db psql -U central -d postgres \
+  -c 'ALTER DATABASE central RENAME TO central_anterior' -c 'CREATE DATABASE central'
+```
+
+Sigue con los dos últimos comandos de arriba. Cuando hayas comprobado que todo está, `central_anterior` se puede borrar.
+
+## 8. Actualizar
 
 ```bash
 cd /opt/central && git pull && docker compose -f docker-compose.lxc.yml up -d --build

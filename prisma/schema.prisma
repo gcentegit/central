@@ -550,6 +550,7 @@ enum IntegrationProvider {
   UPTIME_KUMA
   DOKPLOY
   ZEROBYTE
+  S3_BACKUP // almacén S3 (MinIO, R2) donde Central guarda la copia de su base de datos
 }
 
 // Una conexión configurada en Ajustes. Los secretos van cifrados (AES-256-GCM) en `secret`.
@@ -930,6 +931,13 @@ model Backup {
   lastOkAt      DateTime?             // última copia buena
   lastError     String?
   size          BigInt?               // del último fichero en el destino
+  file          String?               // solo la de Central: última copia en su almacén
+  manifest      Json?                 // solo la de Central: filas por tabla al hacer `file`, para comparar al restaurarla
+  testedAt      DateTime?             // última prueba de restauración
+  testStatus    String?               // ok | error | skipped (no se puede probar: el motivo va en testError)
+  testError     String?
+  testMs        Int?
+  testInfo      Json?                 // { file, tables, rows }
   covers        Json?                 // qué ficheros protege, para saber qué SQLite quedan sin copia
   serverId      String?
   server        Server?               @relation(fields: [serverId], references: [id], onDelete: SetNull)

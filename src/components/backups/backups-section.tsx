@@ -13,7 +13,7 @@ export async function BackupsSection({ projectId, serverId, className }: { proje
   ])
   if (!backups.length && !files.length) return null
   return (
-    <Card title="Respaldos" note="Copias de Dokploy y Zerobyte, leídas cada hora, y bases de datos SQLite de los contenedores, buscadas cada día." className={className}>
+    <Card title="Respaldos" note="Copias de Dokploy y Zerobyte, leídas cada hora y probadas cada semana si son de Postgres, y bases de datos SQLite de los contenedores, buscadas cada día." className={className}>
       {backups.length > 0 && <BackupsTable items={backups} />}
       {files.length > 0 && <div className={backups.length ? 'mt-6' : undefined}><h3 className="mb-2 text-lg font-semibold">Bases de datos SQLite</h3><SqliteTable items={files} /></div>}
     </Card>
