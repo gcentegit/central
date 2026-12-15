@@ -6,6 +6,8 @@ export type StoredFile = { key: string; size: number }
 
 const MIN = 60_000
 const REASON: [RegExp, string][] = [
+  [/must be made to API port/i, 'esa dirección es la de la consola de MinIO: usa el puerto de la API S3 (normalmente el 9000)'],
+  [/access key has length/i, 'la clave de acceso no es del tipo que espera (en R2, usa el «Access Key ID», no el token)'],
   [/NoSuchBucket/i, 'ese bucket no existe'],
   [/InvalidAccessKeyId|Unauthorized/i, 'no reconoce la clave de acceso'],
   [/SignatureDoesNotMatch|InvalidSignature/i, 'la clave secreta no es correcta'],
@@ -26,7 +28,7 @@ async function call<T>(ms: number, fn: () => Promise<T>): Promise<T> {
     return await Promise.race([fn(), new Promise<never>((_, no) => { timer = setTimeout(() => no(new Error('tarda demasiado en responder')), ms) })])
   } catch (e) {
     const { code = '', name, message } = e as Error & { code?: string }
-    const why = REASON.find(([re]) => re.test(`${code} ${message}`))?.[1] ?? (name === 'S3Error' ? `error ${code || 'sin código'}` : message)
+    const why = REASON.find(([re]) => re.test(`${code} ${message}`))?.[1] ?? (name === 'S3Error' ? `error ${code || 'sin código'}${message ? ` (${message.slice(0, 200)})` : ''}` : message)
     throw new Error(`El almacén ha fallado: ${why}`)
   } finally { clearTimeout(timer) }
 }

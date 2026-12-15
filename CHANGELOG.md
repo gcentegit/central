@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.1 — 15/12/2026
+
+- Ajustes › Copia de Central: si la dirección es la de la consola de MinIO en vez de la de su API S3, o la clave de R2 no es la correcta, el error lo dice. En los errores desconocidos sale también la explicación del almacén.
+
 ## 0.9.0 — 14/12/2026
 
 - Respaldos: Central guarda cada día una copia cifrada de su base de datos en los almacenes S3 conectados (MinIO, R2) y conserva 7 diarias, 4 semanales y 6 mensuales. Necesita la variable nueva `CENTRAL_BACKUP_KEY`.
