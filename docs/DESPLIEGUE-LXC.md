@@ -106,9 +106,10 @@ avisa, en `SERVIDORES.md` §5b.
    Copia esa línea y la de `CENTRAL_ENCRYPTION_KEY` a tu gestor de contraseñas. Si se pierde el LXC, son lo único que
    no está en la copia.
 2. Crea en MinIO y en R2 un bucket solo para esto y una clave que únicamente pueda leer, escribir y borrar en él.
-   En esta instalación, el bucket de MinIO se llama `s3-central`.
+   En esta instalación, el bucket de MinIO se llama `s3-central` y el de R2 `central-copias` (jurisdicción UE).
 3. En **Ajustes › Copia de Central**, añade cada almacén. Para MinIO usa su dirección de la red local y el puerto de la
-   API S3 (normalmente el 9000, no el de la consola). Para R2, `https://<id-de-cuenta>.r2.cloudflarestorage.com`.
+   API S3 (normalmente el 9000, no el de la consola). Para R2, `https://<id-de-cuenta>.r2.cloudflarestorage.com`, o `https://<id-de-cuenta>.eu.r2.cloudflarestorage.com` si el bucket
+   tiene jurisdicción UE, con región `auto`.
 4. En **Respaldos**, pulsa «Copiar Central» y después «Probar ahora» en cada una.
 
 La copia lleva la base de datos completa. No lleva el fichero de variables, las claves SSH (se arregla instalando otra
@@ -117,7 +118,7 @@ vez infobar en cada servidor), los documentos subidos (`central-storage`) ni Upt
 ### Restaurar
 
 Descarga la copia más reciente (`central/central-<fecha>.dump.enc`) desde la consola de MinIO (bucket `s3-central`) o de
-R2 y déjala en el LXC, por ejemplo en `/root/copia`.
+R2 (bucket `central-copias`) y déjala en el LXC, por ejemplo en `/root/copia`.
 
 En un LXC nuevo, sigue los pasos 1 a 3 de esta guía y pon en el fichero de variables las `CENTRAL_ENCRYPTION_KEY` y
 `CENTRAL_BACKUP_KEY` guardadas. Después, sin haber arrancado Central todavía:
