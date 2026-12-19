@@ -28,6 +28,8 @@ services:
   # lectura de servidores cada minuto y uptime cada 10 minutos (lo que en el Mac hacía launchd)
   tareas:
     <<: *central
+    # recoge los procesos que dejan las pruebas de restauración (Postgres temporal); sin esto quedan como zombis
+    init: true
     depends_on: [db, web]
     command: ["bun", "scripts/tareas-servidor.ts"]
 

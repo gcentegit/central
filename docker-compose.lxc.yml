@@ -40,6 +40,8 @@ services:
   # lectura de servidores cada minuto y uptime cada 10 minutos
   tareas:
     <<: *central
+    # recoge los procesos que dejan las pruebas de restauración (Postgres temporal); sin esto quedan como zombis
+    init: true
     depends_on:
       db: { condition: service_healthy }
       web: { condition: service_healthy }
