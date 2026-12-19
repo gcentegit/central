@@ -48,5 +48,6 @@ export async function auditNow(form: FormData) {
   await (await import('./kuma-push')).pushSecurity().catch(() => null)
   revalidatePath(`/proyectos/${id}`)
   revalidatePath('/pendientes')
+  revalidatePath('/proyectos')
   if (error) return { error }
 }

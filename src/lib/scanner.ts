@@ -168,24 +168,24 @@ function pkgInfo(dir: string): PkgInfo | null {
 const SEMVER = /\bv?(\d+\.\d+\.\d+(?:-[\w.]+)?)\b/
 
 /** Versión de proyectos sin package.json en la raíz: VERSION, pyproject.toml, Cargo.toml o la primera del CHANGELOG. */
-function versionFromFiles(dir: string, entries: Set<string>): string | undefined {
+function versionFromFiles(dir: string, entries: Set<string>): { version: string; file: string } | undefined {
   const head = (f: string, n = 4096) => {
     try { return fs.readFileSync(path.join(dir, f), 'utf8').slice(0, n) } catch { return '' }
   }
   if (entries.has('VERSION')) {
     const v = head('VERSION', 64).trim().match(SEMVER)?.[1]
-    if (v) return v
+    if (v) return { version: v, file: 'VERSION' }
   }
   for (const f of ['pyproject.toml', 'Cargo.toml']) {
     if (!entries.has(f)) continue
     const v = head(f).match(/^version\s*=\s*["']([^"']+)["']/m)?.[1]
-    if (v) return v
+    if (v) return { version: v, file: f }
   }
   const changelog = [...entries].find((f) => /^(CHANGELOG|HISTORY)(\.md)?$/i.test(f))
   if (changelog) {
     // primera cabecera con versión: "## 0.5.1 — fecha", "## [1.2.0]", "# v2.0.0"
     const m = head(changelog, 16384).match(/^#{1,3}\s*\[?v?(\d+\.\d+\.\d+(?:-[\w.]+)?)/m)
-    if (m) return m[1]
+    if (m) return { version: m[1], file: changelog }
   }
   return undefined
 }
@@ -216,7 +216,10 @@ function analyze(fsDir: string, root: string, mapPath: (p: string) => string, fe
     d.framework ??= main?.framework
     for (const s of subs) for (const t of s.stack) if (!d.stack.includes(t)) d.stack.push(t)
   }
-  d.version ??= versionFromFiles(fsDir, entries)
+  if (!d.version) {
+    const vf = versionFromFiles(fsDir, entries)
+    if (vf) { d.version = vf.version; d.versionFile = vf.file }
+  }
   // scripts dev de la raíz y de sus subproyectos (frontend/, web/, backend/…): la URL de desarrollo sale del frontend
   const scriptsOf = (x: unknown) => (x as { scripts?: Record<string, string> } | null)?.scripts
   const subScripts = subDirs(fsDir).map(pkgInfo).filter((x): x is PkgInfo => !!x).map((x) => ({ dir: path.basename(x.dir), scripts: scriptsOf(x.pkg) }))

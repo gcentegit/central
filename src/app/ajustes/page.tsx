@@ -1,6 +1,4 @@
-import { headers } from 'next/headers'
 import { prisma } from '@/lib/prisma'
-import { forwardedProto } from '@/lib/auth'
 import { requireSession } from '@/lib/session'
 import { addApiConnection, addChannel, deleteChannel, deleteConnection, linkChannel, removeScanRoot, saveSn4p, scanNow, syncAll, syncOne, testSn4p, unlinkChannel } from '@/lib/settings-actions'
 import { MAC_TASKS, macTaskInstalled } from '@/lib/mac-tasks'
@@ -10,11 +8,12 @@ import { CentralBackupCard } from '@/components/settings/central-backup-card'
 import { BackupsCard } from '@/components/settings/backups-card'
 import { KumaCard } from '@/components/settings/kuma-card'
 import { BrandCard } from '@/components/settings/brand-card'
-import { GoogleCard } from '@/components/settings/google-card'
 import { WorkerCard } from '@/components/settings/worker-card'
 import { isRemote } from '@/lib/worker'
 import { RatesCard } from '@/components/settings/rates-card'
 import { ApiKeysCard } from '@/components/settings/api-keys-card'
+import { ButtonLink } from '@/components/ui'
+import { Newspaper } from 'lucide-react'
 import fs from 'node:fs'
 import { FolderSearch, RefreshCw } from 'lucide-react'
 import { ActionForm, Card, Combobox, ConfirmAction, Empty, Field, Input, Notice, PageTitle, Pill, Select, SubmitButton, Table, toOptions } from '@/components/ui'
@@ -22,13 +21,8 @@ import { PURPOSE_LABEL, fmtDateTime } from '@/lib/format'
 
 export const dynamic = 'force-dynamic'
 
-type SP = { google?: string; cuenta?: string; motivo?: string }
-
-export default async function SettingsPage({ searchParams }: { searchParams: Promise<SP> }) {
+export default async function SettingsPage() {
   await requireSession()
-  const sp = await searchParams
-  const h = await headers()
-  const origin = `${forwardedProto(h) || 'http'}://${h.get('host') ?? 'localhost:3099'}`
   const keyOk = Buffer.from(process.env.CENTRAL_ENCRYPTION_KEY ?? '', 'base64').length === 32
   const [roots, lastUptime, sn4p, connections, channels, projects] = await Promise.all([
     prisma.scanRoot.findMany({ orderBy: { path: 'asc' } }),
@@ -43,7 +37,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   const projectOptions = projects.map((p) => ({ value: p.id, label: p.name, hint: p.client?.name }))
   return (
     <>
-      <PageTitle title="Ajustes" sub="Conexiones con otros servicios y canales de vídeo." />
+      <PageTitle title="Ajustes" sub="Conexiones con otros servicios y canales de vídeo." action={<ButtonLink href="/ajustes/novedades" variant="secondary"><Newspaper className="size-5" aria-hidden />Novedades</ButtonLink>} />
       {!keyOk && (
         <Notice tone="bad" title="Falta la clave de cifrado" className="mb-6">
           Define <code className="font-mono">CENTRAL_ENCRYPTION_KEY</code> en <code className="font-mono">.env</code> (genera una con <code className="font-mono">openssl rand -base64 32</code>). Sin ella no se pueden guardar contraseñas ni claves.
@@ -88,8 +82,6 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         </Card>
 
         {isRemote() && <WorkerCard />}
-
-        <GoogleCard result={sp.google} account={sp.cuenta} reason={sp.motivo} origin={origin} />
 
         <BrandCard />
 

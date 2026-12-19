@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.10.0 — 19/12/2026
+
+Integra lo publicado en el proyecto original hasta su 0.7.5:
+
+- Retirados los módulos de agenda y correo: páginas /agenda y /correo, integración OAuth de Google (Gmail y Calendar), `/api/v1/agenda`, las herramientas MCP `search_messages` y `list_events` y los modelos `MailAccount`, `SavedMessage` y `CalendarEventLink`. La migración borra esas tablas.
+- Proyectos: columna «Situación» con filtro (alerta crítica, avisos, sin avisos), botón «Auditar» en cada fila y píldora «Sin auditar» en los que nunca se han auditado. El botón audita en los ámbitos que tenga el proyecto (producción y desarrollo).
+- Ajustes › Novedades: el CHANGELOG de la versión desplegada.
+- Versiones: la ficha dice de dónde sale cada una (API de la app, etiqueta del contenedor o escrita a mano) y de qué fichero la lee el escáner (`versionFile`), y la franja indica de cuándo es el escaneo.
+- `produccion:subir` ya no pisa los datos que lee el propio servidor (versiones, estado de git y comprobaciones de webs), y el uptime lee la versión de los servicios sin web vinculada.
+- Servidores: `recoger-root.sh` v8, con la imagen y los dominios de los servicios de Swarm y las reglas de Easypanel.
+- Dependencias con avisos de seguridad actualizadas (cross-spawn, effect, ws).
+
 ## 0.9.1 — 15/12/2026
 
 - Ajustes › Copia de Central: si la dirección es la de la consola de MinIO en vez de la de su API S3, o la clave de R2 no es la correcta, el error lo dice. En los errores desconocidos sale también la explicación del almacén.
@@ -25,6 +37,11 @@
 - Servidores: infobar se instala desde la ficha del servidor. Antes de instalar comprueba que SSH lo dejará entrar, y tras un rechazo espera en vez de insistir, para no provocar bloqueos.
 - Trabajadores en Linux con systemd, varios a la vez y con las carpetas en modo lectura.
 - Vulnerabilidades: producción (la rama principal de cada repositorio, que revisa el propio Central) y desarrollo (las carpetas) salen por separado en la ficha, la campana, Pendientes y Uptime Kuma. En la API, las claves `deps-…`, `audit-error-…` y `audit-stale-…` llevan ahora el ámbito.
+
+## 0.6.10 — 3/12/2026
+
+- Servidores, servicios Docker: arreglados dos fallos del script de lectura que dejaban servicios sin imagen ni dominios. Uno grave: el campo de reinicio de los servicios de Swarm (`.Spec.RestartCondition`) no existe en Docker, así que `docker service inspect` fallaba para cada servicio y se perdía su imagen y sus dominios (afecta a los servidores con Swarm; por eso la app nextjs de Bloommarbella salía «Otro» sin dominios). El otro: Easypanel escribe las reglas del proxy con comillas dobles (`Host("…")`) y el script solo leía las comillas reversas de Dokploy; ahora lee ambas. Además la sección de detalle va antes en el script y con 8 s de presupuesto (en Colify, docker lento, antes no llegaba a terminar: 2 s eran pocos). `recoger-root.sh` pasa a la v8, ya instalada en los 8 servidores (con backup `recoger-root.bak-261203` en cada uno).
+- Un servicio «nextjs» por su nombre ahora sale «Aplicación» y no «Otro».
 
 ## 0.6.9 — 2/12/2026
 

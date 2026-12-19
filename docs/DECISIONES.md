@@ -83,7 +83,7 @@ Un proyecto que no interesa (pruebas, experimentos) se excluye: sigue en la BD c
 ## 2026-10-26 · Presupuestos por fases o paquetes, y asistente con Claude Code del Mac
 Los presupuestos no se cobran por horas: el desglose son fases, hitos o paquetes con precio fijo o variable (`unitPrice` como «desde» y `priceMax` como «hasta»), y el total sale en rango si hay alguno variable. La forma de pago son hitos con % del total (`QuotePhase`). El asistente de la ficha usa Claude Code del Mac (`claude -p` con la suscripción, modelo Opus, salida JSON validada con su esquema y con Zod) en lugar de la API: sin clave ni coste por uso, a cambio de que solo funcione con Central en este Mac. Se ejecuta en modo restringido, solo con la herramienta Read y sin MCP, en la carpeta del presupuesto (`storage/quotes/<id>`), y sigue la conversación con `--resume`. Sus criterios de precio son `BrandSettings.pricingGuide` (Ajustes) más los últimos presupuestos de Central. PDF y Word salen del mismo contenido (`src/lib/quote-doc.ts`).
 
-## 2026-10-26 · Correo y agenda solo con Google, por OAuth propio y sin librerías
+## 2026-10-26 · Correo y agenda solo con Google, por OAuth propio y sin librerías *(retirada el 2026-12-05)*
 El correo y la agenda se conectan con Google (Gmail, Workspace y Calendar), que es donde están las cuentas Sn4p, iServisat y Codeia; Microsoft 365 e IMAP quedan fuera hasta que hagan falta. El cliente OAuth lo crea Paulo en su Google Cloud y se pega en Ajustes (cifrado), en lugar de ir en `.env`, para poder conectar varias cuentas desde la interfaz. Las llamadas van con `fetch` contra las APIs REST (sin `googleapis`). El correo es de solo lectura: Central busca y guarda copias de los mensajes importantes ligados a cliente o proyecto, nunca envía. En la agenda sí crea eventos.
 
 ## 2026-11-18 · API v1 con claves por app
@@ -109,3 +109,17 @@ En el VPS de desarrollo el trabajador corre con un usuario propio y aislado (sys
 
 ## 2026-12-14 · Las copias se prueban en un Postgres desechable
 Restaurar las copias de los proyectos dentro del Postgres de Central ejecutaría volcados ajenos en el mismo servidor que guarda sus datos, y un corte a medias dejaría bases de datos sueltas. Se usa un servidor temporal en el contenedor, a cambio de una imagen algo mayor. Las copias de Central llevan una clave propia (`CENTRAL_BACKUP_KEY`): quien consiga una copia y esa clave todavía necesita `CENTRAL_ENCRYPTION_KEY` para leer los secretos.
+## 2026-12-05 · Retirados los módulos de agenda y correo
+Central deja de gestionar calendarios y correo: se eliminan las páginas /agenda y /correo, la integración OAuth de
+Google (Gmail y Calendar), la API /api/v1/agenda, las herramientas MCP search_messages y list_events, y los modelos
+MailAccount, SavedMessage y CalendarEventLink (y los valores GOOGLE y GOOGLE_APP de IntegrationConnection). Los
+calendarios y el correo se gestionan fuera de Central; la integración con Google que queda es la de Search Console
+y Analytics por proyecto. La decisión es del usuario (05/12/2026). Copia de seguridad de la BD previa en
+backups/261205-antes-de-quitar-agenda-correo.dump.
+
+## 2026-12-19 · Cambios del proyecto original integrados con una migración corregida
+Se fusiona `yosnap/central` hasta su 0.7.5 (la versión del fork pasa a 0.10.0). Su migración `quitar-agenda-correo`
+recreaba `IntegrationProvider` con una lista fija; aquí llega después de las que añaden `DOKPLOY`, `ZEROBYTE` y
+`S3_BACKUP`, así que los habría borrado y habría fallado con almacenes ya guardados. Se modifica para quitar solo
+`GOOGLE` y `GOOGLE_APP`, conservando los demás valores. La auditoría sigue siendo por ámbitos: el botón «Auditar» y la
+columna «Situación» del original leen `ProjectAudit`.

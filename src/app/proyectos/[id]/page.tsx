@@ -37,7 +37,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
     where: { id },
     include: {
       client: true, locations: { orderBy: [{ kind: 'asc' }, { missing: 'asc' }, { path: 'asc' }] }, notes: { orderBy: { createdAt: 'desc' } },
-      services: { orderBy: [{ environment: 'asc' }, { position: 'asc' }], include: { website: true, containers: { select: { name: true, state: true, detail: true } } } },
+      services: { orderBy: [{ environment: 'asc' }, { position: 'asc' }], include: { website: true, containers: { select: { name: true, state: true, detail: true, image: true } } } },
       videos: { orderBy: [{ publishedAt: { sort: 'desc', nulls: 'last' } }, { createdAt: 'desc' }], include: { channel: { select: { name: true, provider: true } } } },
       videoChannels: { include: { channel: { select: { name: true, provider: true } } } },
       _count: { select: { services: true } },
@@ -64,6 +64,14 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
   const branches = Object.entries((p.branchVersions ?? {}) as Record<string, string>).filter(([b]) => !b.startsWith('origin/'))
   const mainBranch = branches.find(([b]) => b === 'develop') ?? branches[0]
   const codeVersionHint = 'Se rellena sola con la versión que publica la web de producción (o su contenedor); escríbela solo si no la publica.'
+  // fuente de las versiones en vivo: qué servicio las dio y de dónde (API de la app o label del contenedor)
+  const asSource = (s: (typeof p.services)[number] | null | undefined) =>
+    s ? { version: s.liveVersion, url: s.url, versionPath: s.versionPath, containerImage: s.containers[0]?.image ?? null } : { version: null }
+  const prodServices = p.services.filter((x) => x.environment === 'production')
+  const stagingSource = asSource(p.services.find((x) => x.environment === 'staging' && x.liveVersion))
+  const productionSource = !prodServices.some((x) => x.liveVersion) && p.deployedVersion
+    ? { version: p.deployedVersion }
+    : asSource(prodServices.find((x) => x.versionPath && x.liveVersion) ?? prodServices.find((x) => x.liveVersion))
   return (
     <>
       <PageTitle
@@ -144,8 +152,10 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
             <VersionsStrip
               local={{ version: p.localVersion ?? p.version, branch: p.defaultBranch }}
               code={{ version: p.version, branch: mainBranch?.[0] ?? null }}
-              staging={p.services.find((x) => x.environment === 'staging' && x.liveVersion)?.liveVersion ?? null}
-              production={p.deployedVersion} />
+              staging={stagingSource}
+              production={productionSource}
+              versionFile={p.versionFile}
+              scannedAt={p.scannedAt} />
 
             <div className="flex flex-wrap items-center justify-between gap-4">
               <p className="text-base text-muted">Los servicios de cada entorno (web, base de datos, almacenamiento…) están en «Entornos», justo debajo.</p>

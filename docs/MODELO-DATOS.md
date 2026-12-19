@@ -5,7 +5,7 @@ Fuente de verdad: `prisma/schema.prisma`.
 | Modelo | Fase | Para qué |
 |---|---|---|
 | `Client` | 1 | Cliente: nombre único, empresa, NIF, contacto. Agrupa proyectos, webs, presupuestos, notas y mensajes |
-| `Project` | 1 | Proyecto de código. `kind` (cliente, propio, formación, experimento), `status` (activo, mantenimiento, parado, archivo), `phase` libre, versión, framework, stack, datos git |
+| `Project` | 1 | Proyecto de código. `kind` (cliente, propio, formación, experimento), `status` (activo, mantenimiento, parado, archivo), `phase` libre, versión y `versionFile` (el fichero del que se lee: `package.json`, `VERSION`…), framework, stack, datos git |
 | `Project` (despliegue) | 1 | `deployStatus` (sin indicar, sin desplegar, en pruebas, en producción, retirado), `hosting`, `deployedVersion`, `reviewedAt` (null = nuevo sin revisar) |
 | `ProjectService` | 1 | Dominios y servicios del proyecto por entorno (web, api, admin, n8n…), con URL, hosting y notas. Si tiene URL y `monitor`, crea/enlaza su `Website` para el uptime. `versionPath` (opcional) se lee en cada comprobación y guarda `liveVersion`; si es de producción, rellena `Project.deployedVersion` |
 | `Project` (qué es) | 1.5 | `type` (web, aplicación, e-commerce, API, addon, plugin/tema, app móvil, escritorio/utilidad para Mac y Windows, extensión, librería, servidor MCP, CLI, skill de agente, agente/subagente, plugin o kit de agente, plantilla/repositorio para clonar, documentación, automatización, contenido), `platform` (WordPress, WooCommerce, PrestaShop, Shopify, n8n, Chrome, Elementor, GitHub, Claude Code, Codex, npm, PyPI, VS Code/Cursor, otra) y `parentId` (sistema propio). Los confirma el usuario; el escáner solo escribe `suggestedType`, `suggestedPlatform` y `suggestedDomains` |
@@ -47,9 +47,6 @@ Fuente de verdad: `prisma/schema.prisma`.
 | `QuoteItem` | 2 | Fase o paquete del desglose: nombre (`description`), qué incluye (`details`), precio sin IVA (`unitPrice`; «desde» si hay `priceMax`, «hasta», y entonces es variable), cantidad y unidad para paquetes recurrentes, posición |
 | `QuoteMessage` | 2 | Conversación con el asistente de presupuestos: rol, texto, adjuntos, propuesta JSON (`proposal`) y cuándo se aplicó |
 | `QuotePhase` | 2 | Hitos de pago (forma de pago) con % del total, fecha y estado (pendiente, en curso, hecha, facturada) |
-| `MailAccount` | 3 | Buzón de una cuenta conectada (hoy Gmail y Workspace), ligado a su `IntegrationConnection` (`connectionId`), donde están los tokens cifrados |
-| `SavedMessage` | 3 | Correo importante guardado desde Gmail: remitente, destinatarios, asunto, texto (`body`), hilo (`threadId`), fecha, y cliente o proyecto ligado. Se conserva aunque se borre en Gmail |
-| `CalendarEventLink` | 3 | Evento de Google Calendar ligado a un cliente o proyecto (cuenta, calendario, id del evento, título y fechas en caché para las fichas y el MCP) |
 | `ApiKey` | API v1 | Clave de una app conectada (Ajustes → Apps conectadas): nombre, `prefix` visible, `hash` SHA-256 de la clave (la clave nunca se guarda), `scopes` (`lectura`, `presupuestos`, `escritura`), creación, último uso y `revokedAt` (revocar no borra). Ver [API.md](API.md) |
 | `ApiChange` | API v1 | Registro de lo que cambian las apps por la API: `keyId` y `keyName` de la clave, `action` (create, update), `entity` (client, project, note, quotePhase), `entityId`, `fields` (nombres de los campos que cambiaron) y `createdAt`. Nunca guarda valores ni textos de notas, así que no retiene datos personales de un cliente borrado. Solo altas. Ver [API.md](API.md) |
 

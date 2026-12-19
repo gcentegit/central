@@ -52,6 +52,7 @@ export async function importProjects(all: ScannedProject[], roots: string[], { m
       version: p.main.codeVersion ?? p.main.version ?? null,
       localVersion: p.main.version ?? null,
       branchVersions: p.main.branchVersions ?? undefined,
+      versionFile: p.main.versionFile ?? null,
       framework: p.main.framework ?? null,
       stack: p.main.stack,
       // un repositorio escrito a mano manda; y una carpeta sin remoto no borra el que ya había
