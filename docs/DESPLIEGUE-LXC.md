@@ -145,7 +145,11 @@ Sigue con los dos últimos comandos de arriba. Cuando hayas comprobado que todo 
 
 ```bash
 cd /opt/central && git pull && docker compose -f docker-compose.lxc.yml up -d --build
+docker buildx prune -af --max-used-space 2GB
 ```
+
+La segunda línea borra la caché de compilación antigua, que crece con cada actualización y puede llenar el disco. Deja
+la más reciente para que la siguiente compilación sea rápida, y no toca los volúmenes con los datos ni las imágenes.
 
 ## Acceso y seguridad
 
