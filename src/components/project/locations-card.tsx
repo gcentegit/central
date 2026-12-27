@@ -49,7 +49,7 @@ export function LocationsCard({ projectId, locations }: { projectId: string; loc
           )}
         </div>
       )}
-      <Table head={['Tipo', 'Ruta', 'Rama', 'Versión', 'Último commit', 'Estado', 'Modificada', '']}>
+      <Table head={['Tipo', 'Ruta', 'Rama', 'Versión', 'Último commit', 'Estado', 'Modificada', '']} titleCol={2}>
         {locations.map((l) => (
           <tr key={l.id} className={l.missing ? 'opacity-60' : undefined}>
             <td><Pill tone={l.kind === 'MAIN' ? 'accent' : 'muted'}>{KIND[l.kind]}</Pill></td>

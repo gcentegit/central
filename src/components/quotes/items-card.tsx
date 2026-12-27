@@ -16,7 +16,7 @@ export function ItemsCard({ quoteId, items, vat, rates }: { quoteId: string; ite
   return (
     <Card title="Desglose por fases y paquetes" className="xl:col-span-3" note="Precios sin IVA. Con «hasta» el precio es variable y el total sale en rango. La cantidad solo hace falta en paquetes recurrentes (meses de mantenimiento…).">
       {items.length === 0 ? <Empty title="Sin fases todavía">Pídeselas al asistente o añádelas abajo.</Empty> : (
-        <Table head={['#', 'Fase o paquete', 'Tipo', 'Precio (desde)', 'Hasta', 'Cantidad', 'Importe', '']}>
+        <Table head={['#', 'Fase o paquete', 'Tipo', 'Precio (desde)', 'Hasta', 'Cantidad', 'Importe', '']} titleCol={2} cards="xl">
           {items.map((i, n) => (
             <tr key={i.id}>
               <td className="num align-top text-muted">{n + 1}</td>

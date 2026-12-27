@@ -10,10 +10,10 @@ const VARIANTS = {
   'danger-ghost': 'text-bad hover:bg-bad/10',
 } as const
 const SIZES = {
-  sm: 'h-10 gap-1.5 rounded-lg px-3.5 text-sm',
-  md: 'h-12 gap-2 rounded-xl px-5 text-base',
-  lg: 'h-14 gap-2.5 rounded-xl px-7 text-lg',
-  icon: 'size-11 rounded-xl',
+  sm: 'h-8 gap-1.5 rounded-lg px-3 text-sm pointer-coarse:h-11',
+  md: 'h-10 gap-2 rounded-lg px-4 text-base pointer-coarse:h-11',
+  lg: 'h-12 gap-2.5 rounded-xl px-6 text-lg',
+  icon: 'size-9 rounded-lg pointer-coarse:size-11',
 } as const
 
 export type ButtonVariant = keyof typeof VARIANTS

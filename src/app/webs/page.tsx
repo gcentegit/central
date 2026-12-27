@@ -56,7 +56,7 @@ export default async function WebsPage() {
         action={<ActionForm action={checkNow} success="Comprobación terminada"><SubmitButton variant="secondary" pendingText="Comprobando…"><RefreshCw className="size-5" aria-hidden />Comprobar ahora</SubmitButton></ActionForm>}
       />
       <Card title="Añadir web" className="mb-6">
-        <ActionForm action={addSite} success="Web guardada" className="grid gap-3 md:grid-cols-[minmax(16rem,2fr)_minmax(12rem,1fr)_minmax(14rem,1fr)_auto]">
+        <ActionForm action={addSite} success="Web guardada" className="grid gap-3 md:grid-cols-2 xl:grid-cols-[minmax(16rem,2fr)_minmax(12rem,1fr)_minmax(14rem,1fr)_auto]">
           <Input name="url" placeholder="dominio.com" aria-label="Dominio o URL" required />
           <Select name="kind" aria-label="Tipo" defaultValue="CLIENT" options={toOptions(WEB_KIND_LABEL)} />
           <Combobox name="client" aria-label="Cliente" placeholder="Cliente (opcional)" allowCustom options={clients.map((c) => c.name)} />

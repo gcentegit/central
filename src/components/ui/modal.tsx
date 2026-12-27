@@ -26,17 +26,17 @@ export function Modal({ title, description, trigger, children, footer, size = 'm
       <D.Portal>
         <D.Overlay className="fixed inset-0 z-50 bg-[#050b16]/55 backdrop-blur-sm" />
         <D.Content className={cn('fixed left-1/2 top-1/2 z-50 flex max-h-[90vh] w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col rounded-3xl border border-line bg-panel text-ink shadow-2xl focus:outline-none', SIZES[size])}>
-          <div className="flex items-start justify-between gap-4 px-7 pb-2 pt-7">
+          <div className="flex items-start justify-between gap-4 px-5 pb-2 pt-5 sm:px-6">
             <div>
-              <D.Title className="text-2xl font-semibold tracking-tight">{title}</D.Title>
+              <D.Title className="text-xl font-semibold tracking-tight">{title}</D.Title>
               {description ? <D.Description className="mt-2 text-base text-muted">{description}</D.Description> : <D.Description className="sr-only">{title}</D.Description>}
             </div>
-            <D.Close className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-xl text-muted hover:bg-accent-soft hover:text-ink" aria-label="Cerrar">
+            <D.Close className="grid size-9 pointer-coarse:size-11 shrink-0 cursor-pointer place-items-center rounded-xl text-muted hover:bg-accent-soft hover:text-ink" aria-label="Cerrar">
               <X className="size-6" aria-hidden />
             </D.Close>
           </div>
-          {children && <div className="overflow-y-auto px-7 py-4 text-base">{children}</div>}
-          {footer && <div className="flex flex-wrap justify-end gap-3 border-t border-line px-7 py-5">{footer}</div>}
+          {children && <div className="overflow-y-auto px-5 py-4 sm:px-6 text-base">{children}</div>}
+          {footer && <div className="flex flex-wrap justify-end gap-3 border-t border-line px-5 py-4 sm:px-6">{footer}</div>}
         </D.Content>
       </D.Portal>
     </D.Root>

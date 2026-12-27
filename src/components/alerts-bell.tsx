@@ -14,7 +14,7 @@ export function AlertsBell({ alerts, total, critical }: { alerts: BellAlert[]; t
       align="start"
       className="w-[min(28rem,calc(100vw-2rem))]"
       trigger={
-        <button type="button" aria-label={total ? `${total} alertas abiertas` : 'Sin alertas'} className="relative grid size-11 shrink-0 place-items-center rounded-xl text-muted transition-colors hover:bg-ground hover:text-ink">
+        <button type="button" aria-label={total ? `${total} alertas abiertas` : 'Sin alertas'} className="relative grid size-10 pointer-coarse:size-11 shrink-0 place-items-center rounded-xl text-muted transition-colors hover:bg-ground hover:text-ink">
           <Bell className="size-6" aria-hidden />
           {total > 0 && (
             <span className={cn('num absolute -right-1 -top-1 min-w-6 rounded-full px-1.5 py-0.5 text-center text-xs font-semibold text-white', critical ? 'bg-bad' : 'bg-warn')}>{total > 99 ? '99+' : total}</span>

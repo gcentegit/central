@@ -1,10 +1,9 @@
 import Form from 'next/form'
 import Link from 'next/link'
-import { Search } from 'lucide-react'
 import type { Prisma } from '@/generated/prisma/client'
 import { prisma } from '@/lib/prisma'
 import { requireSession } from '@/lib/session'
-import { Button, ButtonLink, Card, Empty, Input, PageTitle, Select, Table } from '@/components/ui'
+import { Button, ButtonLink, Card, Empty, FilterBar, Input, PageTitle, Select, Table } from '@/components/ui'
 import { NewClientButton } from '@/components/clients/new-client-button'
 import { ago } from '@/lib/format'
 
@@ -59,17 +58,17 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
   return (
     <>
       <PageTitle title="Clientes" sub={filtered ? `${clients.length} de ${total} clientes` : `${total} clientes`} action={<NewClientButton />} />
-      <Form action="/clientes" key={JSON.stringify(sp)} className="mb-6 grid gap-3 md:grid-cols-[minmax(18rem,2fr)_repeat(2,minmax(12rem,1fr))_auto]">
-        <div className="relative min-w-0">
-          <Search className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-muted" aria-hidden />
-          <Input name="q" defaultValue={sp.q} placeholder="Buscar nombre, empresa, correo, teléfono o NIF" aria-label="Buscar" className="pl-12" />
-        </div>
-        <Select name="filtro" defaultValue={sp.filtro ?? ''} aria-label="Filtro" submitOnChange options={FILTERS} />
-        <Select name="orden" defaultValue={sp.orden ?? ''} aria-label="Orden" submitOnChange options={ORDERS} />
-        <div className="flex gap-2">
-          <Button type="submit">Buscar</Button>
-          {(filtered || sp.orden) && <ButtonLink href="/clientes" variant="ghost">Limpiar</ButtonLink>}
-        </div>
+      <Form action="/clientes" key={JSON.stringify(sp)}>
+        <FilterBar
+          search={<Input name="q" defaultValue={sp.q} placeholder="Buscar nombre, empresa, correo, teléfono o NIF" aria-label="Buscar" className="pl-10" />}
+          actions={<>
+            <Button type="submit">Buscar</Button>
+            {(filtered || sp.orden) && <ButtonLink href="/clientes" variant="ghost">Limpiar</ButtonLink>}
+          </>}
+        >
+          <Select name="filtro" defaultValue={sp.filtro ?? ''} aria-label="Filtro" submitOnChange options={FILTERS} />
+          <Select name="orden" defaultValue={sp.orden ?? ''} aria-label="Orden" submitOnChange options={ORDERS} />
+        </FilterBar>
       </Form>
       <Card>
         {clients.length === 0 ? <Empty title={filtered ? 'Ningún cliente con esos filtros' : 'Aún no hay clientes'} /> : (

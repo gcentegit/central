@@ -56,7 +56,7 @@ export function Combobox({ name, options, defaultValue = '', placeholder = 'Elig
             <Command loop>
               <div className="flex items-center gap-2 border-b border-line px-4">
                 <Search className="size-5 text-muted" aria-hidden />
-                <Command.Input value={query} onValueChange={setQuery} placeholder={allowCustom ? 'Busca o escribe uno nuevo…' : searchPlaceholder} className="h-12 w-full bg-transparent text-base outline-none placeholder:text-muted/70" />
+                <Command.Input value={query} onValueChange={setQuery} placeholder={allowCustom ? 'Busca o escribe uno nuevo…' : searchPlaceholder} className="h-10 w-full pointer-coarse:h-11 bg-transparent text-base outline-none placeholder:text-muted/70" />
               </div>
               <Command.List className="max-h-80 overflow-y-auto p-1.5">
                 {!canCreate && <Command.Empty className="px-4 py-6 text-center text-base text-muted">{emptyText}</Command.Empty>}

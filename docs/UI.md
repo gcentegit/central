@@ -1,13 +1,14 @@
 # Interfaz de Central
 
-Central se usa en pantallas grandes y durante muchas horas: espacio de trabajo amplio, letra grande, alto contraste y controles modernos. Toda pantalla se construye con los componentes de `src/components/ui/` (importados desde `@/components/ui`). El catálogo vivo está en `/componentes`.
+Central es sobre todo listados y se usa durante muchas horas: interfaz compacta en escritorio, alto contraste y controles modernos, y utilizable también desde el móvil. Toda pantalla se construye con los componentes de `src/components/ui/` (importados desde `@/components/ui`). El catálogo vivo está en `/componentes`.
 
 ## Fundamentos
 
-- **Escala**: la base es de 18 px (`html { font-size: 112.5% }` en `src/app/globals.css`), así que todo lo que usa `rem` crece a la vez. El texto corriente va en `text-base`; `text-sm` solo para ayudas y metadatos. No usar `text-xs`.
-- **Espacio**: el contenido ocupa el ancho de la ventana hasta 2000 px, con barra lateral fija de 18 rem en escritorio. Las rejillas suben de columnas en `xl` y `2xl`.
+- **Escala**: la base es la del navegador (16 px); no fijar `font-size` en `html`. El texto corriente va en `text-base`; `text-sm` para tablas, ayudas y metadatos. No usar `text-xs`.
+- **Espacio**: el contenido ocupa el ancho de la ventana hasta 2000 px, con barra lateral fija de 15 rem en escritorio (`lg`). Por debajo, barra superior con logo, campana y botón de menú. Las rejillas suben de columnas en `xl` y `2xl`.
+- **Ancho**: ninguna página debe desbordarse a lo ancho desde 360 px. Los puntos de corte miran la ventana, pero la barra lateral quita 240 px: una fila de varios campos suele necesitar `xl`, no `md`.
 - **Color**: paleta azul con tokens en `@theme` (`accent`, `accent-strong`, `accent-soft`, `on-accent`, `ok`, `warn`, `bad` y sus fondos `*-soft`, `ink`, `muted`, `line`, `panel`, `ground`) y modo oscuro automático. No escribir colores sueltos; usar los tokens.
-- **Controles**: altura mínima de 48 px (`h-12`), esquinas `rounded-xl`, foco visible con anillo azul.
+- **Controles**: altura de 40 px (`h-10`; `size="sm"`, 32 px) y de 44 px en pantallas táctiles (`pointer-coarse:h-11`), esquinas `rounded-lg`, foco visible con anillo azul.
 - **Avisos**: se distinguen por fondo, icono y borde completo. Nunca una franja lateral (`border-l-4` o similar).
 - **Iconos**: `lucide-react`. Sin emoticonos en la interfaz.
 
@@ -30,9 +31,19 @@ Central se usa en pantallas grandes y durante muchas horas: espacio de trabajo a
 | Campo con etiqueta | `Field` + `Input` / `Textarea` | `<label>` + `<input>` a mano |
 | Cambiar un dato suelto de una ficha | `InlineField` (lápiz, Guardar/Cancelar, Esc; la acción recibe `fields` y `value`) | formularios enteros para editar un campo |
 | Lista vacía | `Empty` | párrafos «Sin datos» |
+| Buscador y filtros de un listado | `FilterBar` (dentro de `next/form`) | rejillas de columnas a mano |
 | Estructura | `PageTitle`, `Card`, `Stat`, `Table`, `Button`, `ButtonLink` | |
 
 Prohibido en `src/app`: `<select>`, `<datalist>`, casillas nativas, `alert()`, `confirm()` y `prompt()`.
+
+## Tablas y tarjetas
+
+`Table` se ve como tabla si cabe en su contenedor y, si no, cada fila pasa a ser una tarjeta «Etiqueta: valor». Depende del ancho del contenedor, no de la ventana (estilos en `src/app/globals.css`).
+
+- Las etiquetas salen de `head` (hasta 12 columnas). Cada fila lleva una celda por columna, sin `colSpan`.
+- `titleCol`: columna que encabeza la tarjeta, si no es la primera.
+- `actions`: la última columna son botones. Se deduce si su cabecera está vacía.
+- `cards`: ancho del cambio a tarjetas (`sm` 30 rem, `md` 52, `lg` 54, `xl` 68). Por defecto depende del número de columnas; súbelo si la tabla necesita más sitio.
 
 ## Cómo funcionan con las Server Actions
 

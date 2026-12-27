@@ -3,11 +3,11 @@ import Link from 'next/link'
 import type { Prisma, ProjectType } from '@/generated/prisma/client'
 import { prisma } from '@/lib/prisma'
 import { requireSession } from '@/lib/session'
-import { ArrowLeft, EyeOff, Search } from 'lucide-react'
+import { ArrowLeft, EyeOff } from 'lucide-react'
 import { includeProject } from '@/lib/project-actions'
 import { auditNow } from '@/lib/audit-actions'
 import { auditScopes } from '@/lib/audit-import'
-import { ActionForm, Button, ButtonLink, Card, Empty, SubmitButton, Input, PageTitle, Pill, Select, Table, statusTone, toOptions } from '@/components/ui'
+import { ActionForm, Button, ButtonLink, Card, Empty, FilterBar, SubmitButton, Input, PageTitle, Pill, Select, Table, statusTone, toOptions } from '@/components/ui'
 import { KIND_LABEL, PLATFORM_LABEL, STATUS_LABEL, TYPE_LABEL, ago } from '@/lib/format'
 import { OPEN_ADVISORY_WHERE, SITUATION_LABEL, projectSituation, situationFilter } from '@/lib/situation'
 
@@ -50,27 +50,27 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
           ? <ButtonLink href="/proyectos" variant="ghost"><ArrowLeft className="size-5" aria-hidden />Volver a proyectos</ButtonLink>
           : excludedCount > 0 && <ButtonLink href="/proyectos?excluidos=1" variant="secondary"><EyeOff className="size-5" aria-hidden />Excluidos ({excludedCount})</ButtonLink>}
       />
-      <Form action="/proyectos" key={JSON.stringify(sp)} className="mb-6 grid gap-3 md:grid-cols-[minmax(18rem,2fr)_repeat(5,minmax(10rem,1fr))_auto]">
+      <Form action="/proyectos" key={JSON.stringify(sp)}>
         {showExcluded && <input type="hidden" name="excluidos" value="1" />}
-        <div className="relative min-w-0">
-          <Search className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-muted" aria-hidden />
-          <Input name="q" defaultValue={sp.q} placeholder="Buscar nombre, cliente o stack (p. ej. Next.js)" aria-label="Buscar" className="pl-12" />
-        </div>
-        <Select name="tipo" defaultValue={sp.tipo ?? ''} aria-label="Tipo" submitOnChange options={[{ value: '', label: showExcluded ? 'Cualquier tipo' : 'Clientes y propios' }, ...toOptions(KIND_LABEL)]} />
-        <Select name="que" defaultValue={sp.que ?? ''} aria-label="Qué es" submitOnChange options={[{ value: '', label: 'Cualquier cosa' }, { value: 'sin', label: 'Sin tipo' }, ...toOptions(TYPE_LABEL)]} />
-        <Select name="estado" defaultValue={sp.estado ?? ''} aria-label="Estado" submitOnChange options={[{ value: '', label: 'Cualquier estado' }, ...toOptions(STATUS_LABEL)]} />
-        <Select name="cliente" defaultValue={sp.cliente ?? ''} aria-label="Cliente" submitOnChange options={[{ value: '', label: 'Todos los clientes' }, ...clients.map((c) => ({ value: c.id, label: c.name }))]} />
-        <Select name="situacion" defaultValue={sp.situacion ?? ''} aria-label="Situación" submitOnChange options={[{ value: '', label: 'Cualquier situación' }, { value: 'criticas', label: SITUATION_LABEL.critical }, { value: 'avisos', label: 'Avisos' }, { value: 'sin', label: 'Sin avisos' }]} />
-        <div className="flex gap-2">
-          <Button type="submit">Buscar</Button>
-          {hasFilters && <ButtonLink href={showExcluded ? '/proyectos?excluidos=1' : '/proyectos'} variant="ghost">Limpiar</ButtonLink>}
-        </div>
+        <FilterBar
+          search={<Input name="q" defaultValue={sp.q} placeholder="Buscar nombre, cliente o stack (p. ej. Next.js)" aria-label="Buscar" className="pl-10" />}
+          actions={<>
+            <Button type="submit">Buscar</Button>
+            {hasFilters && <ButtonLink href={showExcluded ? '/proyectos?excluidos=1' : '/proyectos'} variant="ghost">Limpiar</ButtonLink>}
+          </>}
+        >
+          <Select name="tipo" defaultValue={sp.tipo ?? ''} aria-label="Tipo" submitOnChange options={[{ value: '', label: showExcluded ? 'Cualquier tipo' : 'Clientes y propios' }, ...toOptions(KIND_LABEL)]} />
+          <Select name="que" defaultValue={sp.que ?? ''} aria-label="Qué es" submitOnChange options={[{ value: '', label: 'Cualquier cosa' }, { value: 'sin', label: 'Sin tipo' }, ...toOptions(TYPE_LABEL)]} />
+          <Select name="estado" defaultValue={sp.estado ?? ''} aria-label="Estado" submitOnChange options={[{ value: '', label: 'Cualquier estado' }, ...toOptions(STATUS_LABEL)]} />
+          <Select name="cliente" defaultValue={sp.cliente ?? ''} aria-label="Cliente" submitOnChange options={[{ value: '', label: 'Todos los clientes' }, ...clients.map((c) => ({ value: c.id, label: c.name }))]} />
+          <Select name="situacion" defaultValue={sp.situacion ?? ''} aria-label="Situación" submitOnChange options={[{ value: '', label: 'Cualquier situación' }, { value: 'criticas', label: SITUATION_LABEL.critical }, { value: 'avisos', label: 'Avisos' }, { value: 'sin', label: 'Sin avisos' }]} />
+        </FilterBar>
       </Form>
       <Card>
         {projects.length === 0 ? (showExcluded && !hasFilters
           ? <Empty title="No hay proyectos excluidos">Excluye un proyecto desde su ficha para sacarlo de Central sin borrarlo.</Empty>
           : <Empty title="No hay proyectos con estos filtros">Prueba con otra búsqueda o limpia los filtros.</Empty>) : (
-        <Table head={['Proyecto', 'Qué es', 'Cliente', 'Estado', 'Situación', 'Versión', 'Stack', 'Último cambio', 'Sin commit', 'Ubic.', ...(showExcluded ? [''] : ['Auditar'])]}>
+        <Table head={['Proyecto', 'Qué es', 'Cliente', 'Estado', 'Situación', 'Versión', 'Stack', 'Último cambio', 'Sin commit', 'Ubic.', ...(showExcluded ? [''] : ['Auditar'])]} actions>
           {projects.map((p, i) => (
 
             <tr key={p.id}>

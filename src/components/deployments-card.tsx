@@ -14,7 +14,7 @@ export async function DeploymentsCard({ projectId, serverId, className }: { proj
   return (
     <Card title="Despliegues" className={className} note="Central los detecta solo cuando un contenedor vuelve a arrancar o un servicio de Swarm se actualiza, y lee entonces la versión nueva.">
       {rows.length === 0 ? <p className="text-muted">Aún no se ha detectado ninguno.</p> : (
-        <Table head={['Cuándo', projectId ? 'Servicio' : 'Proyecto', 'Versión', projectId ? 'Servidor' : 'Servicio Docker']}>
+        <Table head={['Cuándo', projectId ? 'Servicio' : 'Proyecto', 'Versión', projectId ? 'Servidor' : 'Servicio Docker']} titleCol={2}>
           {rows.map((d) => (
             <tr key={d.id}>
               <td className="whitespace-nowrap">{fmtDateTime(d.at)}</td>

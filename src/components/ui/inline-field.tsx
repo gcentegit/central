@@ -41,9 +41,9 @@ export function InlineField({ action, fields = {}, name = 'value', label, value,
     <div className={cn('min-w-0', className)}>
       {!hideLabel && <div className="text-sm font-medium text-muted">{label}</div>}
       {!editing ? (
-        <div className={cn('group flex min-h-11 items-center gap-2', !hideLabel && 'mt-1')}>
-          <div className={cn('min-w-0 break-words text-base', !value && !display && 'text-muted')}>{display ?? (value ? shown : placeholder ?? '—')}</div>
-          <Button variant="ghost" size="icon" aria-label={`Editar ${label.toLowerCase()}`} onClick={() => setEditing(true)} className="size-9 shrink-0 opacity-60 group-hover:opacity-100 focus-visible:opacity-100">
+        <div data-inline-row className={cn('group flex min-h-9 items-center gap-2', !hideLabel && 'mt-1')}>
+          <div className={cn('min-w-0 break-words', !value && !display && 'text-muted')}>{display ?? (value ? shown : placeholder ?? '—')}</div>
+          <Button variant="ghost" size="icon" aria-label={`Editar ${label.toLowerCase()}`} onClick={() => setEditing(true)} className="shrink-0 opacity-60 pointer-coarse:opacity-100 group-hover:opacity-100 focus-visible:opacity-100">
             <Pencil className="size-4" aria-hidden />
           </Button>
         </div>

@@ -28,7 +28,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <TooltipProvider>
           <div className="flex min-h-screen flex-col lg:flex-row">
             {signedIn && <Sidebar pending={pending} alerts={alerts} />}
-            <main className="min-w-0 flex-1 px-5 py-8 sm:px-8 lg:px-12 lg:py-10">
+            <main className="min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
               <div className="mx-auto w-full max-w-[2000px]">{children}</div>
             </main>
           </div>

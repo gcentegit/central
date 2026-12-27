@@ -1,10 +1,10 @@
 import Form from 'next/form'
 import Link from 'next/link'
-import { FileText, Search } from 'lucide-react'
+import { FileText } from 'lucide-react'
 import type { Prisma, QuoteStatus } from '@/generated/prisma/client'
 import { prisma } from '@/lib/prisma'
 import { requireSession } from '@/lib/session'
-import { Button, ButtonLink, Card, Empty, Input, PageTitle, Pill, Select, Stat, Table, toOptions } from '@/components/ui'
+import { Button, ButtonLink, Card, Empty, FilterBar, Input, PageTitle, Pill, Select, Stat, Table, toOptions } from '@/components/ui'
 import { NewQuoteButton } from '@/components/quotes/new-quote-button'
 import { PhasesBoard } from '@/components/quotes/phases-board'
 import { QUOTE_STATUS_LABEL, QUOTE_STATUS_TONE, fmtDate } from '@/lib/format'
@@ -48,17 +48,17 @@ export default async function QuotesPage({ searchParams }: { searchParams: Promi
         <Stat label={`Rechazados o caducados · ${count('REJECTED') + count('EXPIRED')}`} value={money(sum('REJECTED') + sum('EXPIRED'))} />
       </div>
       {!filtered && <PhasesBoard />}
-      <Form action="/presupuestos" key={JSON.stringify(sp)} className="mb-6 grid gap-3 md:grid-cols-[minmax(18rem,2fr)_repeat(2,minmax(12rem,1fr))_auto]">
-        <div className="relative min-w-0">
-          <Search className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-muted" aria-hidden />
-          <Input name="q" defaultValue={sp.q} placeholder="Buscar número, título o cliente" aria-label="Buscar" className="pl-12" />
-        </div>
-        <Select name="estado" defaultValue={sp.estado ?? ''} aria-label="Estado" submitOnChange options={[{ value: '', label: 'Cualquier estado' }, ...toOptions(QUOTE_STATUS_LABEL)]} />
-        <Select name="cliente" defaultValue={sp.cliente ?? ''} aria-label="Cliente" submitOnChange options={[{ value: '', label: 'Todos los clientes' }, ...clientOptions]} />
-        <div className="flex gap-2">
-          <Button type="submit">Buscar</Button>
-          {filtered && <ButtonLink href="/presupuestos" variant="ghost">Limpiar</ButtonLink>}
-        </div>
+      <Form action="/presupuestos" key={JSON.stringify(sp)}>
+        <FilterBar
+          search={<Input name="q" defaultValue={sp.q} placeholder="Buscar número, título o cliente" aria-label="Buscar" className="pl-10" />}
+          actions={<>
+            <Button type="submit">Buscar</Button>
+            {filtered && <ButtonLink href="/presupuestos" variant="ghost">Limpiar</ButtonLink>}
+          </>}
+        >
+          <Select name="estado" defaultValue={sp.estado ?? ''} aria-label="Estado" submitOnChange options={[{ value: '', label: 'Cualquier estado' }, ...toOptions(QUOTE_STATUS_LABEL)]} />
+          <Select name="cliente" defaultValue={sp.cliente ?? ''} aria-label="Cliente" submitOnChange options={[{ value: '', label: 'Todos los clientes' }, ...clientOptions]} />
+        </FilterBar>
       </Form>
       <Card>
         {quotes.length === 0 ? (

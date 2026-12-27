@@ -20,7 +20,7 @@ export function PhasesCard({ quoteId, phases, total, totalMax }: { quoteId: stri
         <Notice tone="warn" title={`Las fases suman ${qty(percentSum)} %`} className="mb-5">Para facturar el presupuesto entero tienen que sumar 100 %.</Notice>
       )}
       {phases.length === 0 ? <Empty title="Sin hitos de pago">Si se cobra todo de una vez no hacen falta.</Empty> : (
-        <Table head={['Hito de pago', '%', 'Importe', 'Para', 'Estado', '']}>
+        <Table head={['Hito de pago', '%', 'Importe', 'Para', 'Estado', '']} cards="xl">
           {phases.map((p, n) => (
             <tr key={p.id}>
               <td className="min-w-56">

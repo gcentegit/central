@@ -91,7 +91,7 @@ export default async function ServerPage({ params, searchParams }: { params: Pro
       <div className="mt-6 grid gap-6 xl:grid-cols-2">
         <Card title="Proyectos que aloja" note="Se asignan en la ficha de cada proyecto, o solos si el proxy del servidor sirve su dominio.">
           {s.services.length === 0 ? <p className="text-muted">Ningún servicio de proyecto asignado a este servidor.</p> : (
-            <Table head={['Proyecto', 'Servicio', 'Contenedor', 'Web']}>
+            <Table head={['Proyecto', 'Servicio', 'Contenedor', 'Web']} cards="md">
               {s.services.map((p) => (
                 <tr key={p.id}>
                   <td><Link href={`/proyectos/${p.project.id}`} className="font-medium hover:underline">{p.project.name}</Link></td>

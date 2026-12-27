@@ -96,7 +96,7 @@ inventario/                 CSV de revisión del escáner (ignorado en git)
 - Credenciales y tokens de integraciones: siempre con `encryptJson` en `IntegrationConnection.secret`; nunca en texto plano, logs ni respuestas del MCP.
 - Fechas en `Europe/Madrid` al mostrar (`src/lib/format.ts`).
 - Textos de UI en español, en sentence case.
-- Interfaz solo con los componentes de `@/components/ui` (guía en `docs/UI.md`): nada de `<select>`, `<datalist>`, casillas nativas, `alert()` ni `confirm()`. Letra grande, espacio amplio y paleta azul con los tokens de `globals.css`.
+- Interfaz solo con los componentes de `@/components/ui` (guía en `docs/UI.md`): nada de `<select>`, `<datalist>`, casillas nativas, `alert()` ni `confirm()`. Interfaz compacta (base de 16 px), tablas que pasan a tarjetas cuando no caben y paleta azul con los tokens de `globals.css`.
 
 ## Documentación
 

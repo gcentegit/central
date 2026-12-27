@@ -60,7 +60,7 @@ export function ContainersCard({ containers, options, consume }: { containers: C
                   aria-pressed={consumoAlto}
                   onClick={() => setConsumoAlto((v) => !v)}
                   className={cn(
-                    'flex h-12 items-center gap-2 rounded-xl border border-line bg-panel px-4 text-base transition hover:border-accent/50 lg:w-44',
+                    'flex h-10 items-center gap-2 rounded-lg pointer-coarse:h-11 border border-line bg-panel px-4 text-base transition hover:border-accent/50 lg:w-44',
                     consumoAlto ? 'border-accent bg-accent-soft font-medium text-accent-strong' : 'text-ink',
                   )}
                 >

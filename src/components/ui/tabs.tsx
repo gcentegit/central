@@ -13,7 +13,7 @@ export function Tabs({ tabs, defaultValue, className }: { tabs: Tab[]; defaultVa
       <T.List className="mb-5 inline-flex flex-wrap gap-1 rounded-2xl border border-line bg-ground p-1.5">
         {tabs.map((t) => (
           <T.Trigger key={t.value} value={t.value}
-            className={cn('inline-flex items-center gap-2 rounded-xl px-5 py-2.5 text-base font-medium text-muted transition-colors hover:text-ink',
+            className={cn('inline-flex items-center gap-2 rounded-xl px-4 py-1.5 pointer-coarse:py-2.5 text-base font-medium text-muted transition-colors hover:text-ink',
               'data-[state=active]:bg-panel data-[state=active]:text-ink data-[state=active]:shadow-sm focus-visible:outline-2 focus-visible:outline-accent')}>
             {t.label}
           </T.Trigger>

@@ -19,7 +19,7 @@ export function ContainersTable({ containers, options, showServer, consume }: { 
   const sorted = [...containers].sort((a, b) => Number(a.infra) - Number(b.infra) || ORDER.indexOf(a.state) - ORDER.indexOf(b.state) || a.name.localeCompare(b.name))
   const conConsume = consume && containers.some((c) => consume[c.name])
   return (
-    <Table head={[...(showServer ? ['Servidor'] : []), 'Servicio', 'Tipo', 'Dominios', 'Estado', ...(conConsume ? ['Consumo'] : []), 'Proyecto']}>
+    <Table head={[...(showServer ? ['Servidor'] : []), 'Servicio', 'Tipo', 'Dominios', 'Estado', ...(conConsume ? ['Consumo'] : []), 'Proyecto']} titleCol={showServer ? 2 : 1} cards="xl">
       {sorted.map((c) => {
         const [tone, text] = STATE[c.state as keyof typeof STATE] ?? ['muted', c.state]
         const role = c.role ?? roleOf(c.image, c.name)
@@ -45,8 +45,8 @@ export function ContainersTable({ containers, options, showServer, consume }: { 
               <InlineField action={linkContainerAction} fields={{ id: c.id }} name="target" label={`Proyecto de ${c.name}`} hideLabel kind="combobox" allowCustom={false} options={options}
                 value={c.matchManual && c.infra ? 'infra' : c.matchManual && c.projectServiceId ? `svc:${c.projectServiceId}` : ''}
                 display={linked
-                  ? <><Link href={`/proyectos/${linked.project.id}`} className="font-medium text-accent-strong hover:underline">{linked.project.name}</Link><span className="text-muted"> · {linked.name}</span>{!c.matchManual && <span className="ml-2 text-sm text-muted">reconocido</span>}</>
-                  : c.infra ? <span>Infraestructura del servidor{!c.matchManual && <span className="ml-2 text-sm text-muted">reconocido</span>}</span>
+                  ? <><Link href={`/proyectos/${linked.project.id}`} className="font-medium text-accent-strong hover:underline">{linked.project.name}</Link><span className="text-muted"> · {linked.name}</span>{!c.matchManual && <>{' '}<span className="ml-1 text-sm text-muted">reconocido</span></>}</>
+                  : c.infra ? <span>Infraestructura del servidor{!c.matchManual && <>{' '}<span className="ml-1 text-sm text-muted">reconocido</span></>}</span>
                   : <span className="text-muted">Sin proyecto</span>}
                 placeholder="Busca un proyecto…" success="Enlazado" />
             </td>

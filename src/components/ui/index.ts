@@ -1,5 +1,5 @@
 export { cn } from './cn'
-export { Card, Empty, PageTitle, Pill, Stat, TITLE, Table, statusTone, type Tone } from './page'
+export { Card, Empty, FilterBar, PageTitle, Pill, Stat, TITLE, Table, statusTone, type Tone } from './page'
 export { Button, ButtonLink, buttonClass, type ButtonSize, type ButtonVariant } from './button'
 export { SubmitButton } from './submit-button'
 export { Field, Input, Textarea, inputClass } from './field'

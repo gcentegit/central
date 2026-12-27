@@ -15,7 +15,7 @@ export function Notice({ tone = 'info', title, children, action, className }: { 
   return (
     <div role={tone === 'bad' ? 'alert' : 'status'} className={cn('flex flex-wrap items-start gap-4 rounded-2xl border px-5 py-4 text-base', t.box, className)}>
       <t.Icon className={cn('mt-0.5 size-6 shrink-0', t.text)} aria-hidden />
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 flex-[1_1_14rem]">
         {title && <p className={cn('font-semibold', t.text)}>{title}</p>}
         {children && <div className="mt-1 text-ink">{children}</div>}
       </div>

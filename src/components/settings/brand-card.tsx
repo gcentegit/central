@@ -15,10 +15,10 @@ export async function BrandCard() {
       <ActionForm action={saveBrand} success="Marca guardada" className="grid gap-4 md:grid-cols-2">
         <div className="md:col-span-2"><LogoPicker hasLogo={hasLogo} version={String(b?.logoType ? Date.now() : 0)} /></div>
         <Field label="Color principal" htmlFor="b-c1" hint="Títulos, tablas y esquinas del PDF y el Word. Se sacan del logo al subirlo.">
-          <Input id="b-c1" name="primaryColor" type="color" defaultValue={b?.primaryColor ?? '#1d4ed8'} className="h-12 w-28 cursor-pointer p-1" />
+          <Input id="b-c1" name="primaryColor" type="color" defaultValue={b?.primaryColor ?? '#1d4ed8'} className="w-28 cursor-pointer p-1" />
         </Field>
         <Field label="Color secundario" htmlFor="b-c2" hint="Detalles: caja del cliente, viñetas y esquina interior.">
-          <Input id="b-c2" name="secondaryColor" type="color" defaultValue={b?.secondaryColor ?? '#0f1b2d'} className="h-12 w-28 cursor-pointer p-1" />
+          <Input id="b-c2" name="secondaryColor" type="color" defaultValue={b?.secondaryColor ?? '#0f1b2d'} className="w-28 cursor-pointer p-1" />
         </Field>
         <Field label="Nombre comercial" htmlFor="b-name"><Input id="b-name" name="businessName" defaultValue={b?.businessName ?? ''} required /></Field>
         <Field label="Titular (persona o razón social)" htmlFor="b-owner"><Input id="b-owner" name="ownerName" defaultValue={v('ownerName')} /></Field>

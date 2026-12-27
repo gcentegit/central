@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.11.0 — 27/12/2026
+
+- Interfaz más compacta: la base pasa de 18 a 16 px, con botones y campos de 40 px (44 px en pantallas táctiles), barra lateral más estrecha y tablas con letra de 14 px.
+- Versión móvil: barra superior con logo, campana y botón de menú, y las tablas pasan a tarjetas «Etiqueta: valor» cuando no caben.
+- Proyectos, Clientes y Presupuestos: los filtros se reparten en varias líneas y ya no se cortan.
+- Avisos: en móvil, el botón baja debajo del texto.
+
 ## 0.10.0 — 19/12/2026
 
 Integra lo publicado en el proyecto original hasta su 0.7.5:

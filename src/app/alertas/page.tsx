@@ -33,7 +33,7 @@ export default async function AlertsPage({ searchParams }: { searchParams: Promi
       </nav>
       <Card>
         {alerts.length === 0 ? <Empty title="Sin alertas en esta vista">Las webs, los servidores, las dependencias y los respaldos de esta vista están en orden.</Empty> : (
-          <Table head={['Gravedad', 'Tipo', 'Elemento', 'Qué pasa', 'Desde', '']}>
+          <Table head={['Gravedad', 'Tipo', 'Elemento', 'Qué pasa', 'Desde', '']} titleCol={3}>
             {alerts.map((a) => (
               <tr key={a.key}>
                 <td><Pill tone={a.level === 'critical' ? 'bad' : 'warn'}>{a.level === 'critical' ? 'Crítica' : 'Aviso'}</Pill></td>
